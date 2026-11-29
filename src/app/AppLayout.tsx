@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { Armchair, Bell, ChevronRight, Clapperboard, Home, Map, PlusSquare, Search, UserRound, X } from "lucide-react";
+import { Armchair, Bell, ChevronRight, Clapperboard, Home, Map, MoreVertical, PlusSquare, Search, UserRound, X } from "lucide-react";
 import { LeitorQr } from "@/components/Qr";
 import { codigoDaMesa } from "@/lib/salao";
 import { Marca } from "@/components/Marca";
@@ -87,9 +87,16 @@ function Estrutura() {
         <Link to="/" aria-label="RoVibes, início">
           <Marca />
         </Link>
-        <button onClick={() => setPublicar(true)} className="rounded-full p-2 text-texto hover:bg-elevado" aria-label="Nova publicação ou story">
-          <PlusSquare className="h-6 w-6" />
-        </button>
+        <span className="flex items-center">
+          <button onClick={() => setPublicar(true)} className="rounded-full p-2 text-texto hover:bg-elevado" aria-label="Nova publicação ou story">
+            <PlusSquare className="h-6 w-6" />
+          </button>
+          {local.pathname === "/perfil" && (
+            <Link to="/perfil?config=1" replace className="-mr-2 rounded-full p-2 text-texto hover:bg-elevado" aria-label="Configurações">
+              <MoreVertical className="h-6 w-6" />
+            </Link>
+          )}
+        </span>
       </header>
       )}
 

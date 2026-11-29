@@ -76,13 +76,13 @@ export function GradePublicacoes({ pessoa, autor, privado = false }: { pessoa: s
 
   return (
     <>
-      <ul className="grid grid-cols-3 gap-0.5">
+      <ul className="grid grid-cols-3 gap-1.5 px-2 pt-2">
         {posts.map((p) => (
           <li key={p.id}>
-            <button onClick={() => setAberto(p)} className="relative block aspect-square w-full overflow-hidden bg-elevado" aria-label={p.texto ?? "Publicação"}>
+            <button onClick={() => setAberto(p)} className="relative block aspect-[3/4] w-full overflow-hidden rounded-xl bg-elevado" aria-label={p.texto ?? "Publicação"}>
               <img src={p.foto_url} alt="" className="h-full w-full object-cover" loading="lazy" />
               {p.video_url && (
-                <span className="absolute right-1.5 top-1.5 rounded-full bg-black/55 p-1 text-white">
+                <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/55 text-white">
                   <Play className="h-3 w-3 fill-current" />
                 </span>
               )}
@@ -92,7 +92,7 @@ export function GradePublicacoes({ pessoa, autor, privado = false }: { pessoa: s
                 </span>
               )}
               {/* Brindes e comentários na parte de baixo da miniatura */}
-              <span className="absolute inset-x-0 bottom-0 flex items-center gap-2.5 bg-gradient-to-t from-black/70 to-transparent px-1.5 pb-1 pt-5 text-[11px] font-semibold text-white">
+              <span className="absolute inset-x-0 bottom-0 flex items-center gap-2.5 bg-gradient-to-t from-black/75 to-transparent px-2 pb-1.5 pt-6 text-[12px] font-semibold text-white">
                 <span className="inline-flex items-center gap-0.5">
                   <IconeTaca cheia={p.curti} sobreFoto className="h-3.5 w-3.5" />
                   {p.curtidas}
