@@ -2,7 +2,8 @@ import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { IconeConvite, IconePapo } from "@/components/IconesRoVibes";
 import { Link, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
-import { CalendarDays, ChevronRight, LocateFixed, MapPin, Music2, Newspaper, PartyPopper, Plus, Store, Volume2, VolumeX } from "lucide-react";
+import { CalendarDays, ChevronRight, Flag, LocateFixed, MapPin, MoreVertical, Newspaper, PartyPopper, Plus, Store, Volume2, VolumeX } from "lucide-react";
+import { JanelaDenuncia } from "@/components/Denunciar";
 import { contarComentarios, FolhaComentarios } from "@/components/Comentarios";
 import { Carregando } from "@/components/Carregando";
 import { Avatar } from "@/components/Avatar";
@@ -13,7 +14,7 @@ import { distanciaKm, km, Lugar, pedirLocalizacao, quando, useVitrine } from "./
 import { useResumos } from "./presenca";
 import { alternarCurtida, buscarFeed, buscarStories, seguirLugar, buscarStoriesPessoas, GrupoStories, PublicacaoApp, tempoAtras } from "./conteudo";
 import { NovoStory } from "./NovoStory";
-import { AnelStory, VisorStories } from "./VisorStories";
+import { VisorStories } from "./VisorStories";
 import { ParaVoceAgora } from "./ParaVoce";
 import { EventosDaGalera } from "./EventosDaGalera";
 import { VideoPost } from "@/components/VideoPost";
@@ -29,8 +30,6 @@ async function compartilharPub(tipo: "pessoa" | "lugar", id: string, lugar?: str
   }
 }
 
-/** Teste de layout: mídia ocupando o card todo, com as informações por cima. Para desfazer, troque para false. */
-const CARD_CHEIO = true;
 import { VisorPublicacao } from "@/components/VisorPublicacao";
 import { Carrossel as CarrosselFotos } from "@/components/Carrossel";
 import { ChipMusica, pararPrevia, tocarPrevia } from "@/components/Musicas";
@@ -39,7 +38,6 @@ import type { Corte } from "./VibeCut";
 import { BotaoBrindar } from "@/components/Brindar";
 import { PedirNotificacoes } from "@/components/PedirNotificacoes";
 import { QuemBrindou } from "@/components/QuemBrindou";
-import { Ampliavel } from "@/components/FotoAmpliada";
 
 /** Posição já liberada (não pede permissão sozinho ao abrir o Feed). */
 function usePosicaoSilenciosa() {
@@ -79,6 +77,8 @@ export function Feed() {
   useEffect(() => () => pararPrevia(), []);
   const [videoAberto, setVideoAberto] = useState<string | null>(null);
   const [quemBrindou, setQuemBrindou] = useState<{ tipo: "pessoa" | "lugar"; id: string } | null>(null);
+  const [menuDe, setMenuDe] = useState<string | null>(null);
+  const [denunciando, setDenunciando] = useState<PublicacaoApp | null>(null);
   // Link de notificação: /?comentarios=pessoa:ID abre os comentários direto.
   const [params, setParams] = useSearchParams();
   const pedidoComentarios = params.get("comentarios");
@@ -234,50 +234,63 @@ export function Feed() {
 
   return (
     <div className="pb-4">
-      {/* Stories: o seu primeiro, depois de quem você segue */}
+      {/* Stories em cartões altos: o seu primeiro, depois de quem você segue */}
       <section aria-label="Stories">
-        <ul className="flex gap-3.5 overflow-x-auto px-4 py-3 [scrollbar-width:none]">
+        <ul className="flex gap-2 overflow-x-auto px-3 pb-3 pt-1.5 [scrollbar-width:none]">
           <li className="shrink-0">
-            <div className="relative flex w-[70px] flex-col items-center gap-1.5">
-              <button onClick={() => (temMeu ? setVisor({ lista: "pessoas", inicio: 0 }) : setMeuStory(true))} aria-label={temMeu ? "Ver seu story" : "Criar story"}>
-                {temMeu ? (
-                  <AnelStory visto={false}>
-                    <Avatar nome={perfil?.nome || "?"} foto={perfil?.foto_url} tamanho="story" />
-                  </AnelStory>
-                ) : (
-                  <span className="relative inline-flex rounded-full border-2 border-dashed border-borda p-[2px]">
-                    <Avatar nome={perfil?.nome || "?"} foto={perfil?.foto_url} tamanho="story" />
-                  </span>
-                )}
+            <div className="relative h-[150px] w-[92px] overflow-hidden rounded-2xl bg-borda/80 p-[2px]">
+              <button
+                onClick={() => (temMeu ? setVisor({ lista: "pessoas", inicio: 0 }) : setMeuStory(true))}
+                className={clsx("relative block h-full w-full overflow-hidden rounded-[14px] bg-superficie", temMeu && "ring-2 ring-marca")}
+                aria-label={temMeu ? "Ver seu story" : "Criar story"}
+              >
+                <span className="absolute inset-x-0 top-0 bottom-[46px] overflow-hidden bg-elevado">
+                  {perfil?.foto_url ? (
+                    <img src={perfil.foto_url} alt="" className="h-full w-full object-cover" loading="lazy" />
+                  ) : (
+                    <span className="flex h-full items-center justify-center">
+                      <Avatar nome={perfil?.nome || "?"} tamanho="lg" />
+                    </span>
+                  )}
+                </span>
+                <span className="absolute inset-x-0 bottom-2.5 text-center text-[12.5px] font-semibold">Seu story</span>
               </button>
               <button
                 onClick={() => setMeuStory(true)}
-                className="absolute right-0.5 top-[44px] flex h-5 w-5 items-center justify-center rounded-full border-2 border-fundo bg-marca text-marca-texto"
+                className="absolute left-1/2 top-[86px] flex h-[34px] w-[34px] -translate-x-1/2 items-center justify-center rounded-full border-[3px] border-superficie bg-marca text-marca-texto"
                 aria-label="Novo story"
               >
-                <Plus className="h-3 w-3" />
+                <Plus className="h-[18px] w-[18px]" strokeWidth={2.6} />
               </button>
-              <span className="w-full truncate text-center text-[12px]">Seu story</span>
             </div>
           </li>
-          {outrosGrupos.map((gr, i) => (
-            <li key={`${gr.tipo}-${gr.autor.id}`} className="shrink-0">
-              <button onClick={() => setVisor({ lista: "pessoas", inicio: temMeu ? i + 1 : i })} className="flex w-[70px] flex-col items-center gap-1.5">
-                <AnelStory visto={gr.vistos}>
-                  {gr.tipo === "pessoa" && !gr.autor.logo_url ? (
-                    <Avatar nome={gr.autor.nome} tamanho="story" />
-                  ) : gr.autor.logo_url ? (
-                    <img loading="lazy" src={gr.autor.logo_url} alt="" className="h-[58px] w-[58px] rounded-full object-cover" />
-                  ) : (
-                    <span className="flex h-[58px] w-[58px] items-center justify-center rounded-full bg-elevado text-suave">
-                      <Store className="h-5 w-5" />
+          {outrosGrupos.map((gr, i) => {
+            const capa = gr.stories[0]?.foto_url;
+            const nome = gr.tipo === "pessoa" ? gr.autor.usuario || gr.autor.nome : gr.autor.nome;
+            return (
+              <li key={`${gr.tipo}-${gr.autor.id}`} className="shrink-0">
+                <button
+                  onClick={() => setVisor({ lista: "pessoas", inicio: temMeu ? i + 1 : i })}
+                  className={clsx("block h-[150px] w-[92px] rounded-2xl p-[2px]", gr.vistos ? "bg-borda" : "bg-gradient-to-br from-marca via-fuchsia-400 to-marca")}
+                  aria-label={`Story de ${nome}`}
+                >
+                  <span className="relative block h-full w-full overflow-hidden rounded-[14px] bg-elevado">
+                    {capa ? <img src={capa} alt="" className="h-full w-full object-cover" loading="lazy" /> : <Store className="absolute left-1/2 top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 text-suave" />}
+                    <span className="absolute left-1.5 top-1.5 overflow-hidden rounded-full border-2 border-white">
+                      {gr.autor.logo_url ? (
+                        <img src={gr.autor.logo_url} alt="" className="h-[28px] w-[28px] object-cover" loading="lazy" />
+                      ) : (
+                        <Avatar nome={gr.autor.nome} tamanho="sm" />
+                      )}
                     </span>
-                  )}
-                </AnelStory>
-                <span className="w-full truncate text-center text-[12px]">{gr.tipo === "pessoa" ? gr.autor.usuario : gr.autor.nome}</span>
-              </button>
-            </li>
-          ))}
+                    <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/80 to-transparent px-2 pb-1.5 pt-5 text-left text-[12.5px] font-semibold text-white">
+                      {nome}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       </section>
 
@@ -337,181 +350,160 @@ export function Feed() {
             <p className="mt-3 text-sm text-suave">Nenhuma publicação ainda. Publique pelo + no topo ou siga lugares e pessoas.</p>
           </div>
         ) : (
-          <ul className={clsx("space-y-4 pt-3", !CARD_CHEIO && "px-4")}>
-            {pubs.map((p) => (
-              // Card cheio: foto e vídeo de ponta a ponta na largura da tela; só texto continua em cartão.
-              <li key={p.id} className={CARD_CHEIO && (p.video_url || p.foto_url) ? "relative overflow-hidden bg-black" : clsx("cartao relative overflow-hidden", CARD_CHEIO && "mx-4")}>
-                {(() => {
-                  // Teste: a foto ou o vídeo ocupa o card todo e as informações ficam por cima.
-                  const claro = CARD_CHEIO && !!(p.video_url || p.foto_url);
-                  const cabecalho = (
-                    <>
-                    {p.tipo === "pessoa" && p.pessoa ? (
-                      <div className={clsx("flex items-center gap-2.5 px-3.5", claro ? "py-1.5" : "py-3")}>
-                        <Link to={p.pessoa.id === usuario ? "/perfil" : `/p/${p.pessoa.usuario}`} className="flex min-w-0 flex-1 items-center gap-2.5">
-                          <Avatar nome={p.pessoa.nome} foto={p.pessoa.foto_url} ampliar tamanho={claro ? "sm" : "md"} />
-                          <span className="min-w-0">
-                            <span className="block truncate text-sm font-semibold">{p.pessoa.nome}</span>
-                            <span className={clsx("block truncate text-[12px]", claro ? "text-white/80" : "text-suave")}>{tempoAtras(p.criado_em)}</span>
-                          </span>
-                        </Link>
-                        {p.pessoa.id !== usuario && !sigoPessoas.has(p.pessoa.id) && (
-                          <button onClick={() => void seguirAutor(p.pessoa!.id)} className="shrink-0 rounded-full bg-marca px-3.5 py-1 text-[13px] font-semibold text-marca-texto">
-                            Seguir
-                          </button>
-                        )}
-                      </div>
-                    ) : (
-                    <div className={clsx("flex items-center gap-2.5 px-3.5", claro ? "py-1.5" : "py-3")}>
-                        <Link to={`/lugar/${p.estabelecimento.id}`} className="flex min-w-0 flex-1 items-center gap-2.5">
-                          {p.estabelecimento.logo_url ? (
-                            <Ampliavel src={p.estabelecimento.logo_url} nome={p.estabelecimento.nome}>
-                              <img loading="lazy" src={p.estabelecimento.logo_url} alt="" className={clsx("rounded-full object-cover", claro ? "h-8 w-8" : "h-9 w-9")} />
-                            </Ampliavel>
-                          ) : (
-                            <Avatar nome={p.estabelecimento.nome} tamanho={claro ? "sm" : "md"} />
-                          )}
-                          <span className="min-w-0">
-                            <span className="block truncate text-sm font-semibold">{p.estabelecimento.nome}</span>
-                            <span className={clsx("block truncate text-[12px]", claro ? "text-white/80" : "text-suave")}>
-                              {p.motivo && !p.sigo ? `${p.motivo} · ` : ""}
-                              {tempoAtras(p.criado_em)}
-                            </span>
-                          </span>
-                        </Link>
-                        {p.sigo === false && (
-                          <button onClick={() => void seguir(p.estabelecimento.id)} className="shrink-0 rounded-full bg-marca px-3.5 py-1.5 text-[13px] font-semibold text-marca-texto">
-                            Seguir
-                          </button>
-                        )}
-                      </div>
-                    )}
-                    </>
-                  );
-                  const midia = (
-                    <>
-                    {p.video_url ? (
-                      <VideoPost
-                        src={p.video_url}
-                        capa={p.foto_url}
-                        aoAbrir={() => setVideoAberto(p.id)}
-                        className={claro ? "aspect-[4/5] w-full object-cover" : undefined}
-                        mudo={claro ? somDe !== p.id : undefined}
-                        semBotaoSom={claro}
-                      />
-                    ) : (
-                      (p.fotos?.length ?? 0) > 1 ? (
-                        <CarrosselFotos fotos={p.fotos!} aoTocar={() => setAbertaId(p.id)} />
+          <>
+          <ul className="space-y-3 px-2.5 pt-3">
+            {pubs.map((p) => {
+              const ehPessoa = p.tipo === "pessoa" && !!p.pessoa;
+              const minha = ehPessoa && p.pessoa!.id === usuario;
+              const tipoPub = ehPessoa ? "pessoa" : "lugar";
+              const linkAutor = ehPessoa ? (minha ? "/perfil" : `/p/${p.pessoa!.usuario}`) : `/lugar/${p.estabelecimento.id}`;
+              const ondeFoi = ehPessoa ? p.local : null;
+              return (
+                <li key={p.id} className="relative overflow-hidden rounded-[20px] border border-borda/60 bg-superficie">
+                  {/* Quem publicou, onde e quando */}
+                  <div className="flex items-center gap-2.5 px-3 pb-2 pt-3">
+                    <Link to={linkAutor} className="flex min-w-0 flex-1 items-center gap-2.5">
+                      {ehPessoa ? (
+                        <Avatar nome={p.pessoa!.nome} foto={p.pessoa!.foto_url} tamanho="lg" />
+                      ) : p.estabelecimento.logo_url ? (
+                        <img loading="lazy" src={p.estabelecimento.logo_url} alt="" className="h-11 w-11 shrink-0 rounded-xl object-cover" />
                       ) : (
-                        p.foto_url && (
-                          <button className="block w-full" onClick={() => setAbertaId(p.id)} aria-label="Abrir publicação em tela cheia">
-                            <img src={p.foto_url} alt="" className={claro ? "aspect-[4/5] w-full object-cover" : "max-h-[520px] w-full object-cover"} loading="lazy" />
-                          </button>
-                        )
-                      )
-                    )}
-                    </>
-                  );
-                  const rodape = (
-                  <div className={clsx("px-3.5", claro ? "space-y-1 pb-1.5 pt-1.5 text-white" : "space-y-2.5 py-3")}>
-                    {p.musica && !p.video_url && (claro ? (
-                      <p className="flex items-center gap-1.5 truncate text-[12px] text-white/85">
-                        <Music2 className="h-3.5 w-3.5 shrink-0" />
-                        {p.musica.titulo}
-                        {p.musica.artista ? ` · ${p.musica.artista}` : ""}
-                      </p>
-                    ) : (
-                      <ChipMusica musica={p.musica} />
-                    ))}
-                    {p.texto && <p className={clsx("whitespace-pre-line text-[15px] leading-relaxed", claro && "line-clamp-3 drop-shadow")}>{p.texto}</p>}
-                    {!!p.tags?.length && <p className={clsx("text-[13px] font-medium", claro ? "text-white drop-shadow" : "text-destaque")}>{p.tags.map((t) => `#${t}`).join(" ")}</p>}
-                    {p.evento && (
-                      <Link to={`/evento/${p.evento.id}`} className={clsx("flex items-center gap-2.5 rounded-lg border px-3 py-2", claro ? "border-white/25 bg-black/30 backdrop-blur" : "border-borda hover:bg-elevado")}>
-                        <CalendarDays className={clsx("h-4 w-4 shrink-0", claro ? "text-white" : "text-destaque")} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium">{p.evento.nome}</span>
-                          <span className={clsx("block text-[12px]", claro ? "text-white/80" : "text-suave")}>{quando(p.evento.inicio)}</span>
+                        <Avatar nome={p.estabelecimento.nome} tamanho="md" />
+                      )}
+                      <span className="min-w-0">
+                        <span className="block truncate text-[15.5px] font-semibold">{ehPessoa ? p.pessoa!.nome : p.estabelecimento.nome}</span>
+                        <span className="flex items-center gap-1 truncate text-[12.5px] text-suave">
+                          {ondeFoi && <MapPin className="h-3.5 w-3.5 shrink-0 text-destaque" />}
+                          <span className="truncate">
+                            {tempoAtras(p.criado_em)}
+                            {ondeFoi ? ` · ${ondeFoi.nome}` : !ehPessoa && p.motivo && !p.sigo ? ` · ${p.motivo}` : ""}
+                          </span>
                         </span>
+                      </span>
+                    </Link>
+                    {ehPessoa && !minha && !sigoPessoas.has(p.pessoa!.id) && (
+                      <button onClick={() => void seguirAutor(p.pessoa!.id)} className="shrink-0 rounded-full bg-marca px-3.5 py-1.5 text-[13px] font-semibold text-marca-texto">
+                        Seguir
+                      </button>
+                    )}
+                    {!ehPessoa && p.sigo === false && (
+                      <button onClick={() => void seguir(p.estabelecimento.id)} className="shrink-0 rounded-full bg-marca px-3.5 py-1.5 text-[13px] font-semibold text-marca-texto">
+                        Seguir
+                      </button>
+                    )}
+                    {!ehPessoa && (
+                      <Link to={`/lugar/${p.estabelecimento.id}/role`} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-borda px-2.5 py-1.5 text-[12.5px] font-semibold hover:bg-elevado">
+                        <PartyPopper className="h-3.5 w-3.5 text-magenta" />
+                        Marcar rolê
                       </Link>
                     )}
-                    <div className="flex flex-row-reverse items-center justify-between gap-2">
-                      <span className="-mr-1 inline-flex shrink-0 items-center gap-2.5">
-                        {claro && (p.video_url || p.musica) && (
-                          <button onClick={() => alternarSom(p)} className="inline-flex items-center rounded-lg px-1 py-1 text-white" aria-label={somDe === p.id ? "Tirar o som" : "Ligar o som"}>
-                            {somDe === p.id ? <Volume2 className="h-6 w-6" /> : <VolumeX className="h-6 w-6" />}
-                          </button>
-                        )}
-                        <BotaoBrindar
-                          ativo={p.curti}
-                          total={p.curtidas}
-                          aoBrindar={() => void curtir(p)}
-                          aoVerQuem={() => setQuemBrindou({ tipo: p.tipo === "pessoa" ? "pessoa" : "lugar", id: p.id })}
-                          sobreFoto={claro}
-                          tamanho="feed"
-                        />
+                    {!minha && (
+                      <button onClick={() => setMenuDe(menuDe === p.id ? null : p.id)} className="-mr-1 shrink-0 rounded-full p-1.5 text-suave hover:bg-elevado" aria-label="Mais opções">
+                        <MoreVertical className="h-5 w-5" />
+                      </button>
+                    )}
+                    {menuDe === p.id && (
+                      <div className="absolute right-3 top-12 z-20 min-w-[170px] overflow-hidden rounded-xl border border-borda bg-superficie shadow-xl">
                         <button
-                          onClick={() => setComentando({ tipo: p.tipo === "pessoa" ? "pessoa" : "lugar", id: p.id })}
-                          className={clsx("inline-flex items-center gap-1.5 rounded-lg px-1 py-1 text-[17px]", claro ? "text-white" : "text-suave")}
-                          aria-label="Comentários"
+                          onClick={() => {
+                            setMenuDe(null);
+                            setDenunciando(p);
+                          }}
+                          className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm text-perigo hover:bg-elevado"
                         >
-                          <IconePapo className="h-6 w-6" />
-                          <span>{totais.get(chaveComentario(p)) ?? 0}</span>
+                          <Flag className="h-4 w-4" />
+                          Denunciar publicação
                         </button>
-                        <button
-                          onClick={() => void compartilharPub(p.tipo === "pessoa" ? "pessoa" : "lugar", p.id, p.tipo === "pessoa" ? p.local?.nome : p.estabelecimento.nome)}
-                          className={clsx("inline-flex items-center rounded-lg px-1 py-1", claro ? "text-white" : "text-suave")}
-                          aria-label="Compartilhar"
-                        >
-                          <IconeConvite className="h-6 w-6" />
-                        </button>
-                      </span>
-                      {p.tipo !== "pessoa" ? (
-                        // Publicação de lugar (ou de evento do lugar): marcar rolê direto.
-                        <Link
-                          to={`/lugar/${p.estabelecimento.id}/role`}
-                          className={clsx("inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-medium", claro ? "border-white/30 bg-black/30 text-white backdrop-blur" : "border-borda hover:bg-elevado")}
-                        >
-                          <PartyPopper className={clsx("h-4 w-4", claro ? "text-white" : "text-magenta")} />
-                          Marcar rolê
-                        </Link>
-                      ) : (
-                        // Publicação de pessoa: só o lugar marcado, discreto, levando ao perfil do lugar.
-                        p.local && (
-                          <Link to={`/lugar/${p.local.id}`} className={clsx("inline-flex min-w-0 max-w-[55%] -ml-2 items-center gap-1 rounded-full px-2 py-1 text-[12px]", claro ? "text-white/90" : "text-suave hover:bg-elevado hover:text-texto")}>
-                            <MapPin className="h-3.5 w-3.5 shrink-0" />
-                            <span className="truncate">{p.local.nome}</span>
-                          </Link>
-                        )
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </div>
-                  );
-                  if (!claro)
-                    return (
-                      <>
-                        {cabecalho}
-                        {midia}
-                        {rodape}
-                      </>
-                    );
-                  return (
-                    <>
-                      {/* Barra preta do perfil em cima da publicação (linha reta, sem cobrir a foto) */}
-                      <div className="relative z-10 bg-black text-white">
-                        {cabecalho}
-                      </div>
-                      {/* Foto ou vídeo com cantos levemente arredondados, encaixado entre as barras */}
-                      <div className="overflow-hidden rounded-[10px]">{midia}</div>
-                      {/* Barra preta das ações embaixo da publicação (linha reta, sem cobrir a foto) */}
-                      <div className="relative bg-black text-white">
-                        <div className="relative">{rodape}</div>
-                      </div>
-                    </>
-                  );
-                })()}
-              </li>
-            ))}
+
+                  {/* Texto antes da foto, com as hashtags */}
+                  {(p.texto || !!p.tags?.length) && (
+                    <p className="whitespace-pre-line px-3.5 pb-2.5 text-[15px] leading-snug">
+                      {p.texto}
+                      {!!p.tags?.length && <span className="font-semibold text-destaque">{`${p.texto ? " " : ""}${p.tags.map((t) => `#${t}`).join(" ")}`}</span>}
+                    </p>
+                  )}
+                  {p.musica && !p.video_url && (
+                    <div className="px-3.5 pb-2.5">
+                      <ChipMusica musica={p.musica} />
+                    </div>
+                  )}
+                  {p.evento && (
+                    <Link to={`/evento/${p.evento.id}`} className="mx-3.5 mb-2.5 flex items-center gap-2.5 rounded-xl border border-borda px-3 py-2 hover:bg-elevado">
+                      <CalendarDays className="h-4 w-4 shrink-0 text-destaque" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">{p.evento.nome}</span>
+                        <span className="block text-[12px] text-suave">{quando(p.evento.inicio)}</span>
+                      </span>
+                    </Link>
+                  )}
+
+                  {/* Foto ou vídeo na largura do cartão */}
+                  {p.video_url ? (
+                    <div className="relative bg-black">
+                      <VideoPost src={p.video_url} capa={p.foto_url} aoAbrir={() => setVideoAberto(p.id)} className="aspect-[4/5] w-full object-cover" mudo={somDe !== p.id} semBotaoSom />
+                      <button
+                        onClick={() => alternarSom(p)}
+                        className="absolute bottom-3 right-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white"
+                        aria-label={somDe === p.id ? "Tirar o som" : "Ligar o som"}
+                      >
+                        {somDe === p.id ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  ) : (p.fotos?.length ?? 0) > 1 ? (
+                    <CarrosselFotos fotos={p.fotos!} aoTocar={() => setAbertaId(p.id)} />
+                  ) : (
+                    p.foto_url && (
+                      <button className="block w-full bg-elevado" onClick={() => setAbertaId(p.id)} aria-label="Abrir publicação em tela cheia">
+                        <img src={p.foto_url} alt="" className="max-h-[560px] w-full object-cover" loading="lazy" />
+                      </button>
+                    )
+                  )}
+
+                  {/* Brindar · Resenhas · Compartilhar */}
+                  <div className="mx-2.5 mt-1 grid grid-cols-3 items-center">
+                    <span className="flex justify-center py-1.5">
+                      <BotaoBrindar
+                        ativo={p.curti}
+                        total={p.curtidas}
+                        nome="Brindar"
+                        aoBrindar={() => void curtir(p)}
+                        aoVerQuem={() => setQuemBrindou({ tipo: tipoPub, id: p.id })}
+                        className="text-[14px]"
+                      />
+                    </span>
+                    <button
+                      onClick={() => setComentando({ tipo: tipoPub, id: p.id })}
+                      className="flex items-center justify-center gap-1.5 border-x border-borda/60 py-2 text-[14px]"
+                      aria-label="Resenhas"
+                    >
+                      <IconePapo className="h-5 w-5 text-suave" />
+                      <span className="font-semibold text-texto/90">Resenhas</span>
+                      <span className="text-suave">{totais.get(chaveComentario(p)) ?? 0}</span>
+                    </button>
+                    <button
+                      onClick={() => void compartilharPub(tipoPub, p.id, ehPessoa ? p.local?.nome : p.estabelecimento.nome)}
+                      className="flex items-center justify-center gap-1.5 py-2 text-[14px] font-semibold text-texto/90"
+                    >
+                      <IconeConvite className="h-5 w-5 text-suave" />
+                      Compartilhar
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
+          {denunciando && (
+            <JanelaDenuncia
+              tipo={denunciando.tipo === "pessoa" ? "post" : "publicacao"}
+              alvo={denunciando.id}
+              titulo="Denunciar publicação"
+              fechar={() => setDenunciando(null)}
+            />
+          )}
+          </>
         )}
       </section>
 

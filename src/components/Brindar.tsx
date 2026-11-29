@@ -93,6 +93,7 @@ export function BotaoBrindar({
   rotulo = "publicação",
   className,
   aoVerQuem,
+  nome,
 }: {
   ativo: boolean;
   total?: number;
@@ -104,6 +105,8 @@ export function BotaoBrindar({
   className?: string;
   /** Toque no número abre a lista de quem brindou. */
   aoVerQuem?: () => void;
+  /** Texto ao lado da taça (ex.: "Brindar", nos cartões do Feed). */
+  nome?: string;
 }) {
   const [animacao, setAnimacao] = useState(0);
   useEffect(prepararSom, []);
@@ -134,6 +137,7 @@ export function BotaoBrindar({
         <IconeTaca cheia={ativo} sobreFoto={sobreFoto} className={medida} />
         {animacao > 0 && ativo && <DuasTacas />}
       </span>
+      {nome && <span className={clsx("font-semibold", ativo ? "text-destaque" : "text-texto/90")}>{nome}</span>}
       {total !== undefined && !(aoVerQuem && total > 0) && (
         <span className={clsx(ativo ? "font-medium" : sobreFoto ? "" : "text-suave", sobreFoto && "font-medium")}>{total}</span>
       )}
