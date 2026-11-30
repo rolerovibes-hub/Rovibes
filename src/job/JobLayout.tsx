@@ -10,6 +10,7 @@ import { Marca } from "@/components/Marca";
 import { Carregando } from "@/components/Carregando";
 import { SeletorTema } from "@/components/SeletorTema";
 import { useSessao } from "@/lib/sessao";
+import { PerfilProfissional } from "./PerfilProfissional";
 import { PortaSistema } from "@/components/PortaSistema";
 import { ChatAoVivo } from "@/business/ChatAoVivo";
 import { Portaria } from "./Portaria";
@@ -79,7 +80,7 @@ function Job() {
 
   if (!atual) {
     return (
-      <Vazio titulo="Você ainda não faz parte de uma equipe" texto="Peça ao responsável pelo estabelecimento para adicionar você pelo e-mail da sua conta RoVibes." />
+      <PerfilProfissional />
     );
   }
   if (!modulo) {

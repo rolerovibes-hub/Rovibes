@@ -74,7 +74,17 @@ function Estrutura() {
       <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)]">
         {!semEstabelecimento && <MenuIntencoes />}
         <main className="w-full min-w-0 px-4 pb-24 pt-6 sm:px-6 sm:pt-8 lg:px-8 lg:pb-8">
-          {semEstabelecimento ? <p className="cartao mx-auto max-w-md p-6 text-center text-sm text-suave">Este usuário não está ativo em nenhum estabelecimento.</p> : <Outlet />}
+          {semEstabelecimento ? (
+            <div className="cartao mx-auto max-w-md p-6 text-center text-sm text-suave">
+              <p className="font-semibold text-texto">Sua conta não gerencia nenhum estabelecimento</p>
+              <p className="mt-1">O Business é para quem administra um lugar. Para trabalhar na equipe, use o app RoVibes Job.</p>
+              <Link to="/business/cadastrar" className="botao-principal mt-4 inline-flex h-10 items-center justify-center px-4">
+                Cadastrar meu estabelecimento
+              </Link>
+            </div>
+          ) : (
+            <Outlet />
+          )}
         </main>
       </div>
 

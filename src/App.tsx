@@ -21,6 +21,7 @@ import { GuardaSessao } from "./components/GuardaSessao";
 import { PuxarParaAtualizar } from "./components/PuxarParaAtualizar";
 
 // Telas carregadas só quando abertas (o app abre mais rápido): Business, Gestão, equipe e telas menos usadas.
+const CadastrarEstabelecimento = lazy(() => import("./business/CadastrarEstabelecimento").then((m) => ({ default: m.CadastrarEstabelecimento })));
 const BusinessLayout = lazy(() => import("./business/BusinessLayout").then((m) => ({ default: m.BusinessLayout })));
 const AreaDeTrabalho = lazy(() => import("./business/AreaDeTrabalho").then((m) => ({ default: m.AreaDeTrabalho })));
 const TelaAplicativo = lazy(() => import("./business/TelaAplicativo").then((m) => ({ default: m.TelaAplicativo })));
@@ -58,6 +59,7 @@ export default function App() {
     <PuxarParaAtualizar />
     <LinksDoApp />
     <Routes>
+      <Route path="/business/cadastrar" element={carregar(<CadastrarEstabelecimento />)} />
       <Route path="/business" element={carregar(<BusinessLayout />)}>
         <Route index element={carregar(<AreaDeTrabalho />)} />
         <Route path="app/:codigo" element={carregar(<TelaAplicativo />)} />

@@ -1,12 +1,16 @@
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import clsx from "clsx";
+import { Link } from "react-router-dom";
+import { abrirNoNavegador, noApp } from "@/desktop/nativo";
+import { URL_PUBLICA } from "@/lib/promoters";
 import { ArrowLeft, Check, Eye, EyeOff, Store } from "lucide-react";
 import { Simbolo } from "./Marca";
 import { AcessoGestao } from "./AcessoGestao";
 import { mensagemDeErro, supabase } from "@/lib/supabase";
+import { criarContaTrabalho, DISPONIBILIDADE, entrarNoTrabalho, HABILIDADES } from "@/lib/trabalho";
 import { confirmarContaPessoal, contasSistema, EstabResponsavel, entrarNoSistema, normalizarCodigo, ultimoCodigo } from "@/lib/sistema";
 
-type Modo = "entrar" | "cadastro" | "primeiro" | "esqueci" | "equipe";
+type Modo = "trabalho" | "criar" | "esqueci_trabalho" | "entrar" | "cadastro" | "primeiro" | "esqueci" | "equipe";
 
 const campo = "h-11 w-full rounded-lg border border-borda bg-fundo px-3 text-[15px] placeholder:text-suave focus:border-marca focus:outline-none";
 const paraCodigo = (s: string) =>
@@ -18,10 +22,13 @@ const paraCodigo = (s: string) =>
     .slice(0, 20);
 const paraLogin = (s: string) => s.toLowerCase().replace(/[^a-z0-9._]/g, "").slice(0, 30);
 
-/** Entrada do RoVibes Business e do Job: estabelecimento + usuário + senha (separado do perfil pessoal do app). */
+/**
+ * Entrada do RoVibes Business e do Job: conta de trabalho (e-mail + senha), separada da conta social do app.
+ * O login antigo (estabelecimento + usuário) continua disponível até a transição.
+ */
 export function EntrarSistema({ produto }: { produto: "Business" | "Job" }) {
-  const [modo, setModo] = useState<Modo>("entrar");
-  const voltar = () => setModo("entrar");
+  const [modo, setModo] = useState<Modo>("trabalho");
+  const voltar = () => setModo("trabalho");
   useEffect(() => {
     document.title = `Entrar · RoVibes ${produto}`;
   }, [produto]);
@@ -36,7 +43,10 @@ export function EntrarSistema({ produto }: { produto: "Business" | "Job" }) {
           </span>
         </div>
         <div className="cartao p-6">
-          {modo === "entrar" && <Entrar mudar={setModo} />}
+          {modo === "trabalho" && <EntrarTrabalho produto={produto} mudar={setModo} />}
+          {modo === "criar" && <CriarContaTrabalho voltar={voltar} />}
+          {modo === "esqueci_trabalho" && <EsqueciTrabalho voltar={voltar} />}
+          {modo === "entrar" && <Entrar mudar={setModo} voltar={voltar} />}
           {modo === "equipe" && <EntrarEquipeRoVibes voltar={voltar} />}
           {(modo === "cadastro" || modo === "primeiro" || modo === "esqueci") && <ComResponsavel modo={modo} voltar={voltar} />}
         </div>
@@ -96,7 +106,7 @@ function Cabecalho({ titulo, voltar }: { titulo: string; voltar?: () => void }) 
   );
 }
 
-function Entrar({ mudar }: { mudar: (m: Modo) => void }) {
+function Entrar({ mudar, voltar }: { mudar: (m: Modo) => void; voltar: () => void }) {
   const [codigo, setCodigo] = useState(ultimoCodigo);
   const [login, setLogin] = useState("");
   const [senha, setSenha] = useState("");
@@ -117,7 +127,7 @@ function Entrar({ mudar }: { mudar: (m: Modo) => void }) {
 
   return (
     <>
-      <Cabecalho titulo="Entrar" />
+      <Cabecalho titulo="Usuário do estabelecimento" voltar={voltar} />
       <form onSubmit={enviar} className="space-y-3.5">
         <Rotulo nome="Estabelecimento">
           <input required autoCapitalize="none" autoCorrect="off" spellCheck={false} className={campo} placeholder="código" value={codigo} onChange={(e) => setCodigo(e.target.value)} onBlur={() => setCodigo(normalizarCodigo(codigo))} />
@@ -134,9 +144,6 @@ function Entrar({ mudar }: { mudar: (m: Modo) => void }) {
         </button>
       </form>
       <div className="mt-5 space-y-2 text-center text-[13px]">
-        <button className="block w-full font-semibold text-destaque" onClick={() => mudar("cadastro")}>
-          Cadastrar meu estabelecimento
-        </button>
         <div className="flex justify-center gap-4 text-suave">
           <button className="hover:text-texto" onClick={() => mudar("primeiro")}>
             Primeiro acesso do proprietário
@@ -386,4 +393,184 @@ function ComResponsavel({ modo, voltar }: { modo: "cadastro" | "primeiro" | "esq
       </form>
     </>
   );
+}
+
+// ============================================================
+// Conta de trabalho (e-mail + senha)
+// ============================================================
+
+function EntrarTrabalho({ produto, mudar, aoEntrar, simples = false }: { produto: "Business" | "Job"; mudar: (m: Modo) => void; aoEntrar?: () => void; simples?: boolean }) {
+  const [email, setEmail] = useState("");
+  const [senha, setSenha] = useState("");
+  const [erro, setErro] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const enviar = async (e: FormEvent) => {
+    e.preventDefault();
+    setErro("");
+    setOcupado(true);
+    try {
+      await entrarNoTrabalho(email, senha);
+      aoEntrar?.();
+    } catch (err) {
+      setErro(mensagemDeErro(err));
+      setOcupado(false);
+    }
+  };
+  return (
+    <>
+      <Cabecalho titulo="Entrar" />
+      <p className="-mt-3 mb-4 text-sm text-suave">Sua conta de trabalho RoVibes</p>
+      <form onSubmit={enviar} className="space-y-3.5">
+        <Rotulo nome="E-mail">
+          <input required type="email" autoComplete="username" autoCapitalize="none" className={campo} value={email} onChange={(e) => setEmail(e.target.value)} />
+        </Rotulo>
+        <Rotulo nome="Senha">
+          <Senha valor={senha} mudar={setSenha} />
+        </Rotulo>
+        <Erro texto={erro} />
+        <button type="submit" disabled={ocupado} className="botao-principal h-11 w-full">
+          {ocupado ? "Entrando..." : "Entrar"}
+        </button>
+      </form>
+      <div className="mt-4 flex items-center justify-between text-[13px]">
+        {produto === "Job" ? (
+          <button className="font-semibold text-destaque" onClick={() => mudar("criar")}>
+            Criar conta de trabalho
+          </button>
+        ) : (
+          <span />
+        )}
+        <button className="text-suave hover:text-texto" onClick={() => mudar("esqueci_trabalho")}>
+          Esqueci a senha
+        </button>
+      </div>
+      {produto === "Business" && !simples && (
+        <p className="mt-5 border-t border-borda/60 pt-4 text-center text-[13px] text-suave">
+          Ainda não tem seu lugar no RoVibes?{" "}
+          {noApp() ? (
+            <button className="font-semibold text-destaque" onClick={() => abrirNoNavegador(`${URL_PUBLICA}/business/cadastrar`)}>
+              Cadastrar meu estabelecimento →
+            </button>
+          ) : (
+            <Link to="/business/cadastrar" className="font-semibold text-destaque">
+              Cadastrar meu estabelecimento →
+            </Link>
+          )}
+        </p>
+      )}
+      <div className={clsx("mt-4 flex justify-center gap-4 text-[12px] text-suave", simples && "hidden")}>
+        <button className="hover:text-texto" onClick={() => mudar("entrar")}>
+          Usuário do estabelecimento (antigo)
+        </button>
+        <button className="hover:text-texto" onClick={() => mudar("equipe")}>
+          Equipe RoVibes
+        </button>
+      </div>
+    </>
+  );
+}
+
+function EsqueciTrabalho({ voltar }: { voltar: () => void }) {
+  return (
+    <>
+      <Cabecalho titulo="Esqueci a senha" voltar={voltar} />
+      <p className="text-sm text-suave">
+        A recuperação pelo e-mail está chegando. Por enquanto, fale com o suporte RoVibes pelo e-mail ou WhatsApp de atendimento que a gente redefine a sua senha.
+      </p>
+      <button className="botao mt-5 h-11 w-full" onClick={voltar}>
+        Voltar
+      </button>
+    </>
+  );
+}
+
+function Chips({ opcoes, valor, mudar }: { opcoes: string[]; valor: string[]; mudar: (v: string[]) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {opcoes.map((o) => {
+        const on = valor.includes(o);
+        return (
+          <button
+            key={o}
+            type="button"
+            aria-pressed={on}
+            onClick={() => mudar(on ? valor.filter((x) => x !== o) : [...valor, o])}
+            className={clsx("rounded-full border px-3 py-1.5 text-[13px]", on ? "border-marca bg-marca/15 font-semibold text-destaque" : "border-borda text-suave")}
+          >
+            {o}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Criar a conta de trabalho (perfil profissional). Usado no Job e no cadastro do estabelecimento. */
+export function CriarContaTrabalho({ voltar, aoCriar, semHabilidades = false }: { voltar?: () => void; aoCriar?: () => void; semHabilidades?: boolean }) {
+  const [d, setD] = useState({ nome: "", email: "", celular: "", nascimento: "", senha: "" });
+  const [habilidades, setHabilidades] = useState<string[]>([]);
+  const [disponibilidade, setDisponibilidade] = useState<string[]>([]);
+  const [erro, setErro] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const mudar = (p: Partial<typeof d>) => setD((x) => ({ ...x, ...p }));
+  const enviar = async (e: FormEvent) => {
+    e.preventDefault();
+    setErro("");
+    setOcupado(true);
+    try {
+      await criarContaTrabalho({ ...d, habilidades, disponibilidade });
+      aoCriar?.();
+    } catch (err) {
+      setErro(mensagemDeErro(err));
+      setOcupado(false);
+    }
+  };
+  return (
+    <>
+      <Cabecalho titulo="Criar conta de trabalho" voltar={voltar} />
+      <p className="-mt-3 mb-4 text-sm text-suave">Seu perfil profissional no RoVibes. É separado da conta do app social.</p>
+      <form onSubmit={enviar} className="space-y-3.5">
+        <Rotulo nome="Nome completo">
+          <input required minLength={2} autoComplete="name" className={campo} value={d.nome} onChange={(e) => mudar({ nome: e.target.value })} />
+        </Rotulo>
+        <Rotulo nome="E-mail">
+          <input required type="email" autoComplete="email" autoCapitalize="none" className={campo} value={d.email} onChange={(e) => mudar({ email: e.target.value })} />
+        </Rotulo>
+        <div className="grid grid-cols-2 gap-3">
+          <Rotulo nome="Celular">
+            <input type="tel" autoComplete="tel" className={campo} value={d.celular} onChange={(e) => mudar({ celular: e.target.value })} />
+          </Rotulo>
+          <Rotulo nome="Nascimento">
+            <input required type="date" className={campo} value={d.nascimento} onChange={(e) => mudar({ nascimento: e.target.value })} />
+          </Rotulo>
+        </div>
+        {!semHabilidades && (
+          <>
+            <div>
+              <span className="rotulo mb-1 block">O que você sabe fazer</span>
+              <Chips opcoes={HABILIDADES} valor={habilidades} mudar={setHabilidades} />
+            </div>
+            <div>
+              <span className="rotulo mb-1 block">Disponibilidade</span>
+              <Chips opcoes={DISPONIBILIDADE} valor={disponibilidade} mudar={setDisponibilidade} />
+            </div>
+          </>
+        )}
+        <Rotulo nome="Senha">
+          <Senha nova valor={d.senha} mudar={(v) => mudar({ senha: v })} />
+        </Rotulo>
+        <Erro texto={erro} />
+        <button type="submit" disabled={ocupado} className="botao-principal h-11 w-full">
+          {ocupado ? "Criando..." : "Criar conta"}
+        </button>
+      </form>
+    </>
+  );
+}
+
+/** Entrar com a conta de trabalho (para o cadastro do estabelecimento). */
+export function EntrarTrabalhoSimples({ aoEntrar, criar }: { aoEntrar: () => void; criar: () => void }) {
+  const [esqueci, setEsqueci] = useState(false);
+  if (esqueci) return <EsqueciTrabalho voltar={() => setEsqueci(false)} />;
+  return <EntrarTrabalho produto="Job" simples mudar={(m) => (m === "criar" ? criar() : m === "esqueci_trabalho" ? setEsqueci(true) : undefined)} aoEntrar={aoEntrar} />;
 }

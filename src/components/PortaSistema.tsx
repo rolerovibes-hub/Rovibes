@@ -51,8 +51,8 @@ export function PortaSistema({ produto, children }: { produto: "Business" | "Job
       <div className="flex min-h-screen items-center justify-center bg-fundo px-4">
         <div className="cartao w-full max-w-sm p-6 text-center">
           <Simbolo className="mx-auto h-10" />
-          <p className="mt-4 font-semibold">Conta pessoal</p>
-          <p className="mt-1 text-sm text-suave">Entre com o usuário do sistema do estabelecimento.</p>
+          <p className="mt-4 font-semibold">Esta é uma conta do app RoVibes</p>
+          <p className="mt-1 text-sm text-suave">O Business e o Job usam a conta de trabalho, separada da conta social. Entre com ela.</p>
           <button className="botao-principal mt-5 h-11 w-full" onClick={() => void sair()}>
             <LogOut className="h-4 w-4" />
             Trocar de usuário
