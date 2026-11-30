@@ -1,3 +1,4 @@
+import { FluxoPagamento, InicioPagamento, MeioPagamento } from "@/components/Pagamento";
 import { useCallback, useEffect, useState } from "react";
 import { IconeConvite } from "@/components/IconesRoVibes";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -51,6 +52,13 @@ export function EventoPessoaPagina() {
   const [aviso, setAviso] = useState(busca.get("novo") ? "Evento criado! Agora convide os amigos." : "");
   const [qtd, setQtd] = useState<Record<string, number>>({});
   const [comprando, setComprando] = useState(false);
+  const [pagamento, setPagamento] = useState<{
+    valor: number;
+    titulo: string;
+    iniciar: (meio: MeioPagamento) => Promise<InicioPagamento & { conferir?: Record<string, string> }>;
+    conferir: Record<string, string> | null;
+    ok: string;
+  } | null>(null);
   const [folha, setFolha] = useState<null | "convidar" | "impulsionar" | "portaria" | "ingresso" | "convidados">(null);
   const [ingressoAberto, setIngressoAberto] = useState<string | null>(null);
   const [pacotes, setPacotes] = useState<Pacote[]>([]);
@@ -127,9 +135,14 @@ export function EventoPessoaPagina() {
         setAviso("Presença confirmada! Seu ingresso está aqui embaixo.");
         await carregar();
       } else {
-        const p = await pagarCompraAnfitriao(r.compra_id);
-        window.location.href = p.url;
-        return;
+        const compra = r.compra_id;
+        setPagamento({
+          valor: Number(r.total),
+          titulo: ev.titulo,
+          iniciar: (meio) => pagarCompraAnfitriao(compra, meio),
+          conferir: { anfitriao: compra },
+          ok: "Pagamento aprovado! Seu ingresso está aqui embaixo.",
+        });
       }
     } catch (e) {
       setErro(mensagemDeErro(e));
@@ -151,13 +164,17 @@ export function EventoPessoaPagina() {
 
   const impulsionar = async (p: Pacote) => {
     setErro("");
-    try {
-      const r = await pagarImpulso(ev.id, p.id);
-      window.location.href = r.url;
-    } catch (e) {
-      setErro(mensagemDeErro(e));
-      setFolha(null);
-    }
+    setFolha(null);
+    setPagamento({
+      valor: p.preco,
+      titulo: `Impulsionar · ${p.nome}`,
+      iniciar: async (meio) => {
+        const r = await pagarImpulso(ev.id, p.id, meio);
+        return { ...r, conferir: { impulso: (r as { id?: string }).id ?? "" } };
+      },
+      conferir: null,
+      ok: "Pagamento aprovado! Seu evento está sendo impulsionado.",
+    });
   };
 
   const cancelar = async () => {
@@ -180,6 +197,25 @@ export function EventoPessoaPagina() {
 
   return (
     <article className="pb-28">
+      {pagamento && (
+        <FluxoPagamento
+          valor={pagamento.valor}
+          titulo={pagamento.titulo}
+          iniciar={pagamento.iniciar}
+          conferir={(r) => pagamento.conferir ?? (r as { conferir?: Record<string, string> }).conferir ?? {}}
+          aoAprovar={() => {
+            setAviso(pagamento.ok);
+            setQtd({});
+            setPagamento(null);
+            setComprando(false);
+            void carregar();
+          }}
+          fechar={() => {
+            setPagamento(null);
+            setComprando(false);
+          }}
+        />
+      )}
       <div className="relative">
         {ev.capa_url ? (
           <img loading="lazy" src={ev.capa_url} alt="" className="aspect-[16/9] w-full object-cover" />

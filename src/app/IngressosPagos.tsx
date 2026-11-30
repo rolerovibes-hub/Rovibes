@@ -1,3 +1,4 @@
+import { FluxoPagamento } from "@/components/Pagamento";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import clsx from "clsx";
@@ -39,6 +40,7 @@ function Contador({ valor, max, mudar, rotulo }: { valor: number; max: number; m
 
 /** "Comprar" na página do evento: tipos, lote atual, inteira/meia, total e pagamento. Devolve false se o evento não vende ingressos. */
 export function ComprarIngressos({ evento, encerrado, semIngressos }: { evento: string; encerrado: boolean; semIngressos: () => void }) {
+  const [pagando, setPagando] = useState<{ compra: string; total: number } | null>(null);
   const [itens, setItens] = useState<ItemVenda[] | null>(null);
   const [politica, setPolitica] = useState<string | null>(null);
   const [qtd, setQtd] = useState<Record<string, { inteira: number; meia: number }>>({});
@@ -80,9 +82,7 @@ export function ComprarIngressos({ evento, encerrado, semIngressos }: { evento: 
         setQtd({});
         setItens(await ingressosAVenda(evento));
       } else {
-        const p = await pagarCompra(r.compra_id);
-        window.location.href = p.url;
-        return;
+        setPagando({ compra: r.compra_id, total: Number(r.total) });
       }
     } catch (e) {
       setErro(mensagemDeErro(e));
@@ -92,6 +92,25 @@ export function ComprarIngressos({ evento, encerrado, semIngressos }: { evento: 
 
   return (
     <section className="cartao overflow-hidden" aria-label="Comprar ingressos">
+      {pagando && (
+        <FluxoPagamento
+          valor={pagando.total}
+          titulo="Ingressos"
+          subtitulo={`reserva por 15 min`}
+          iniciar={(meio) => pagarCompra(pagando.compra, meio).then((p) => ({ ...p, valor: p.total }))}
+          conferir={() => ({ compra: pagando.compra })}
+          aoAprovar={() => {
+            setPagando(null);
+            setQtd({});
+            setOk("Pagamento aprovado! Seus ingressos estão na Carteira.");
+            void ingressosAVenda(evento).then(setItens);
+          }}
+          fechar={() => {
+            setPagando(null);
+            setOk("Sua reserva ficou guardada. Você pode pagar pela Carteira, em Ingressos.");
+          }}
+        />
+      )}
       <div className="flex items-center gap-2 border-b border-borda px-4 py-3">
         <Ticket className="h-5 w-5 text-destaque" />
         <h2 className="flex-1 font-semibold">Ingressos</h2>
@@ -186,6 +205,7 @@ export function IngressosCarteira({ lista, recarregar, compraVolta }: { lista: M
 
   // Voltou do Mercado Pago: confirma o pagamento (o aviso do Mercado Pago chega em segundos).
   const [confirmando, setConfirmando] = useState(!!compraVolta);
+  const [pagandoCompra, setPagandoCompra] = useState<{ compra: string; total: number } | null>(null);
   useEffect(() => {
     if (!compraVolta) return;
     const pendente = lista.some((x) => x.compra_id === compraVolta && x.situacao === "pendente");
@@ -238,6 +258,20 @@ export function IngressosCarteira({ lista, recarregar, compraVolta }: { lista: M
 
   return (
     <div className="space-y-6 px-4 pt-5">
+      {pagandoCompra && (
+        <FluxoPagamento
+          valor={pagandoCompra.total}
+          titulo="Ingressos"
+          iniciar={(meio) => pagarCompra(pagandoCompra.compra, meio).then((p) => ({ ...p, valor: p.total }))}
+          conferir={() => ({ compra: pagandoCompra.compra })}
+          aoAprovar={() => {
+            setPagandoCompra(null);
+            setAviso({ tipo: "ok", texto: "Pagamento aprovado! Seus ingressos já estão aqui." });
+            recarregar();
+          }}
+          fechar={() => setPagandoCompra(null)}
+        />
+      )}
       {confirmando && (
         <p className="flex items-center gap-2 rounded-cartao border border-borda bg-elevado px-4 py-3 text-sm">
           <Clock3 className="h-4 w-4 animate-pulse text-destaque" />
@@ -253,14 +287,7 @@ export function IngressosCarteira({ lista, recarregar, compraVolta }: { lista: M
             {l.length} ingresso{l.length === 1 ? "" : "s"} · {reaisIngresso(l.reduce((s, x) => s + x.preco, 0))}
             {l[0].expira_em ? ` · reserva até ${new Date(l[0].expira_em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : ""}
           </p>
-          <button
-            className="botao-principal mt-3 h-10"
-            onClick={() =>
-              pagarCompra(compra)
-                .then((p) => (window.location.href = p.url))
-                .catch((e) => setAviso({ tipo: "erro", texto: mensagemDeErro(e) }))
-            }
-          >
+          <button className="botao-principal mt-3 h-10" onClick={() => setPagandoCompra({ compra, total: l.reduce((s, x) => s + x.preco, 0) })}>
             Pagar agora
           </button>
         </div>

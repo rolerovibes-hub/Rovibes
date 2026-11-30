@@ -1,6 +1,6 @@
+import { qrComMarca } from "@/components/Qr";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
-import QRCode from "qrcode";
 import { Armchair, Ban, CircleDollarSign, Pencil, Plus, Printer, ReceiptText, Send, Trash2, Users, X } from "lucide-react";
 import { TelaUniversal } from "./TelaUniversal";
 import { Aviso, Campo, reais, Secao } from "@/components/Formulario";
@@ -215,7 +215,7 @@ export function Salao() {
     janela.document.write("<p style='font-family:sans-serif'>Gerando QR codes...</p>");
     const cartoes = await Promise.all(
       lista.map(async (m) => {
-        const qr = await QRCode.toDataURL(linkDaMesa(m.codigo), { margin: 1, width: 480, color: { dark: "#111318", light: "#FFFFFF" } });
+        const qr = await qrComMarca(linkDaMesa(m.codigo), 600);
         return `<div class="c"><img class="p" src="/marca/rovibes-pin.webp" alt=""><p class="l">${(atual?.estabelecimento.nome ?? "").replace(/</g, "&lt;")}</p><h1>Mesa ${m.numero.replace(/</g, "&lt;")}</h1><img class="q" src="${qr}" alt=""><p class="t">Leia com a câmera do celular para pedir pelo RoVibes</p><p class="k">${m.codigo}</p></div>`;
       }),
     );

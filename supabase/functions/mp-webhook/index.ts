@@ -1,6 +1,6 @@
 // Aviso do Mercado Pago (e verificação ao voltar do pagamento). Nunca confia no que chega:
 // consulta o pagamento direto na API do Mercado Pago antes de confirmar no banco.
-import { admin, cors, meioDoMp, resposta, tokenDoAnfitriao, tokenDoEstab, tokenRoVibes } from "../_compartilhado/mp.ts";
+import { admin, comissaoDoMp, cors, meioDoMp, resposta, tokenDoAnfitriao, tokenDoEstab, tokenRoVibes } from "../_compartilhado/mp.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
         p_mp_id: String(mpa.id),
         p_status: mpa.status,
         p_valor: Number(mpa.transaction_amount),
-        p_comissao: Number(mpa.marketplace_fee ?? 0),
+        p_comissao: comissaoDoMp(mpa),
       });
       if (errA) console.error(errA);
       return resposta({ ok: true, situacao: resA ?? mpa.status });
@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
         p_mp_id: String(mpi.id),
         p_status: mpi.status,
         p_valor: Number(mpi.transaction_amount),
-        p_comissao: Number(mpi.marketplace_fee ?? 0),
+        p_comissao: comissaoDoMp(mpi),
         p_meio: meioDoMp(mpi.payment_type_id),
       });
       if (errI) console.error(errI);
@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
       p_mp_id: String(mp.id),
       p_status: mp.status,
       p_valor: Number(mp.transaction_amount),
-      p_comissao: Number(mp.marketplace_fee ?? 0),
+      p_comissao: comissaoDoMp(mp),
       p_meio: meioDoMp(mp.payment_type_id),
     });
     if (error) console.error(error);

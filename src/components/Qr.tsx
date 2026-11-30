@@ -3,18 +3,65 @@ import QRCode from "qrcode";
 import jsQR from "jsqr";
 import { CameraOff } from "lucide-react";
 
-/** QR code em preto sobre branco (lido melhor pelas câmeras, mesmo no modo escuro). */
+const PIN_QR = "/marca/rovibes-pin-qr.svg";
+let pinCarregado: Promise<HTMLImageElement | null> | null = null;
+const carregarPin = () =>
+  (pinCarregado ??= new Promise((ok) => {
+    const img = new Image();
+    img.onload = () => ok(img);
+    img.onerror = () => ok(null);
+    img.src = PIN_QR;
+  }));
+
+/**
+ * Desenha o QR do RoVibes: preto e branco, com o pin (copo de drink) no centro, integrado aos módulos.
+ * Usa correção de erro alta, então o centro pode ficar livre sem atrapalhar a leitura.
+ */
+export async function qrComMarca(texto: string, largura: number): Promise<string> {
+  const qr = QRCode.create(texto, { errorCorrectionLevel: "H" });
+  const n = qr.modules.size;
+  const borda = 1;
+  const tam = Math.max(1, Math.floor(largura / (n + borda * 2)));
+  const lado = tam * (n + borda * 2);
+  const tela = document.createElement("canvas");
+  tela.width = lado;
+  tela.height = lado;
+  const ctx = tela.getContext("2d")!;
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, 0, lado, lado);
+  // Área do pin (proporção 150 × 200), com uma folga de meio módulo.
+  const alto = Math.round(n * 0.3);
+  const largo = Math.round(alto * 0.75);
+  const c = (n - 1) / 2;
+  const livre = (x: number, y: number) => Math.abs(x - c) <= largo / 2 + 0.6 && Math.abs(y - c) <= alto / 2 + 0.6;
+  ctx.fillStyle = "#111318";
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) if (qr.modules.get(y, x) && !livre(x, y)) ctx.fillRect((x + borda) * tam, (y + borda) * tam, tam, tam);
+  const pin = await carregarPin();
+  if (pin) {
+    const h = alto * tam;
+    const w = h * 0.75;
+    ctx.drawImage(pin, (lado - w) / 2, (lado - h) / 2, w, h);
+  }
+  return tela.toDataURL("image/png");
+}
+
+/** QR code do RoVibes (preto sobre branco, com a marca no centro). */
 export function QrCode({ texto, tamanho = 220 }: { texto: string; tamanho?: number }) {
   const [url, setUrl] = useState("");
   useEffect(() => {
-    QRCode.toDataURL(texto, { margin: 1, width: tamanho * 2, errorCorrectionLevel: "M", color: { dark: "#111318", light: "#FFFFFF" } })
-      .then(setUrl)
-      .catch(() => setUrl(""));
+    let ativo = true;
+    qrComMarca(texto, tamanho * 2)
+      .then((u) => ativo && setUrl(u))
+      .catch(() => ativo && setUrl(""));
+    return () => {
+      ativo = false;
+    };
   }, [texto, tamanho]);
   return (
     <span className="inline-block rounded-xl bg-white p-3">
       {url ? (
-        <img loading="lazy" src={url} alt={`QR code ${texto}`} width={tamanho} height={tamanho} />
+        <img loading="lazy" src={url} alt="QR code" width={tamanho} height={tamanho} />
       ) : (
         <span className="block" style={{ width: tamanho, height: tamanho }} />
       )}

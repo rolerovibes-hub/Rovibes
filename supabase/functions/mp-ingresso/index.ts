@@ -1,14 +1,14 @@
 // Pagamento dos ingressos: o banco confere a reserva (com o login de quem compra) e o Mercado Pago gera o link.
 // A taxa do RoVibes é absorvida pelo estabelecimento (sai do repasse como marketplace_fee).
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { admin, CHAVE_ANON, cors, resposta, SITE, tokenDoEstab, URL_SUPABASE } from "../_compartilhado/mp.ts";
+import { admin, CHAVE_ANON, cors, criarPix, resposta, SITE, tokenDoEstab, URL_SUPABASE } from "../_compartilhado/mp.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     const autorizacao = req.headers.get("Authorization");
     if (!autorizacao) return resposta({ erro: "Entre na sua conta." }, 401);
-    const { compra } = await req.json();
+    const { compra, meio } = await req.json();
     const usuario = createClient(URL_SUPABASE, CHAVE_ANON, { global: { headers: { Authorization: autorizacao } }, auth: { persistSession: false } });
 
     const { data, error } = await usuario.rpc("preparar_compra_ingresso", { p_compra: compra });
@@ -20,6 +20,21 @@ Deno.serve(async (req) => {
 
     const total = Number(p.total);
     const comissao = conta.conectado ? Math.round(total * Number(p.comissao_pct)) / 100 : 0;
+    if (meio === "pix") {
+      const { data: eu } = await usuario.auth.getUser();
+      const pix = await criarPix(conta.token, {
+        valor: total,
+        descricao: p.descricao,
+        referencia: `ingresso:${p.compra_id}`,
+        notificacao: `${URL_SUPABASE}/functions/v1/mp-webhook?compra=${p.compra_id}`,
+        email: eu.user?.email ?? "cliente@rovibes.com.br",
+        comissao,
+        minutos: 15,
+        chave: `ingresso-${p.compra_id}`,
+      });
+      if ("erro" in pix) return resposta({ erro: pix.erro }, 502);
+      return resposta({ pix, compra: p.compra_id, total, teste: !conta.conectado });
+    }
     const origem = req.headers.get("origin") ?? SITE;
     const volta = `${origem.startsWith("http") && !origem.includes("localhost") ? origem : SITE}/carteira?aba=ingressos&compra=${p.compra_id}`;
 

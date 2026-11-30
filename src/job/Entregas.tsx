@@ -13,6 +13,8 @@ interface Conferencia {
   codigo: string;
   cliente: string;
   destino: string;
+  foto?: string | null;
+  pago?: string | null;
   itens: { item_id: string; numero: number; nome: string; quantidade: number; observacao: string | null; situacao: string }[];
   marcados: string[];
 }
@@ -85,7 +87,10 @@ export function FilaEntregas({ estab }: { estab: string }) {
     }
     const linhas = (data ?? []) as (Conferencia["itens"][number] & { cliente: string; destino: string })[];
     if (!linhas.length) return setErro("Este cliente não tem itens prontos para entregar agora.");
-    setConf({ codigo, cliente: linhas[0].cliente, destino: linhas[0].destino, itens: linhas, marcados: linhas.map((l) => l.item_id) });
+    // Foto e nome de quem pagou (atualização 060); sem ela, segue só com o nome.
+    const { data: quem } = await supabase.rpc("cliente_do_codigo_entrega", { p_estab: estab, p_codigo: codigo });
+    const q = (quem ?? null) as { foto_url?: string | null; pago?: string | null } | null;
+    setConf({ codigo, cliente: linhas[0].cliente, destino: linhas[0].destino, foto: q?.foto_url ?? null, pago: q?.pago ?? null, itens: linhas, marcados: linhas.map((l) => l.item_id) });
   };
 
   const confirmar = async () => {
@@ -324,10 +329,22 @@ export function FilaEntregas({ estab }: { estab: string }) {
       {conf && (
         <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 sm:items-center" role="dialog" aria-modal="true" aria-label="Confirmar entrega">
           <div className="w-full max-w-sm rounded-t-2xl bg-superficie p-5 sm:rounded-2xl">
-            <p className="text-sm text-suave">Entregar para</p>
-            <p className="text-lg font-semibold">
-              {conf.cliente} · {conf.destino}
-            </p>
+            <div className="text-center">
+              {conf.foto ? (
+                <img src={conf.foto} alt="" className="mx-auto h-24 w-24 rounded-[26px] border-[3px] border-marca object-cover" />
+              ) : (
+                <span className="mx-auto flex h-24 w-24 items-center justify-center rounded-[26px] border-[3px] border-marca bg-elevado text-3xl font-semibold text-destaque">
+                  {conf.cliente.slice(0, 1).toUpperCase()}
+                </span>
+              )}
+              <p className="mt-2 text-xl font-bold">{conf.cliente}</p>
+              <p className="text-[13px] text-suave">Confira se é a pessoa no balcão · {conf.destino}</p>
+              {conf.pago && (
+                <span className="mt-2 inline-block rounded-full bg-ok/15 px-2.5 py-0.5 text-[12px] font-semibold text-ok">
+                  Pago pelo App · {conf.pago === "pix" ? "Pix" : conf.pago === "credito" ? "Crédito" : conf.pago === "debito" ? "Débito" : "Mercado Pago"}
+                </span>
+              )}
+            </div>
             <ul className="mt-4 space-y-2">
               {conf.itens.map((i) => (
                 <li key={i.item_id}>

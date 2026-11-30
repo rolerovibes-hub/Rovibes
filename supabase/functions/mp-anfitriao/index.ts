@@ -3,14 +3,14 @@
 //  • { impulso } → impulsionamento; pago à conta do RoVibes.
 // O valor sempre vem do banco (com o login de quem paga), nunca do celular.
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { admin, CHAVE_ANON, cors, resposta, SITE, tokenDoAnfitriao, tokenRoVibes, URL_SUPABASE } from "../_compartilhado/mp.ts";
+import { admin, CHAVE_ANON, cors, criarPix, resposta, SITE, tokenDoAnfitriao, tokenRoVibes, URL_SUPABASE } from "../_compartilhado/mp.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     const autorizacao = req.headers.get("Authorization");
     if (!autorizacao) return resposta({ erro: "Entre na sua conta." }, 401);
-    const { compra, evento, pacote } = await req.json();
+    const { compra, evento, pacote, meio } = await req.json();
     const usuario = createClient(URL_SUPABASE, CHAVE_ANON, { global: { headers: { Authorization: autorizacao } }, auth: { persistSession: false } });
     const origem = req.headers.get("origin") ?? SITE;
     const site = origem.startsWith("http") && !origem.includes("localhost") ? origem : SITE;
@@ -70,6 +70,24 @@ Deno.serve(async (req) => {
       };
       atualizar = () => Promise.resolve();
     } else return resposta({ erro: "Pedido inválido." }, 400);
+
+    // Pix direto: o app mostra o QR e o copia e cola.
+    if (meio === "pix") {
+      const item = (corpo.items as { title: string; unit_price: number }[])[0];
+      const { data: eu } = await usuario.auth.getUser();
+      const pix = await criarPix(token, {
+        valor: Number(item.unit_price),
+        descricao: item.title,
+        referencia,
+        notificacao: corpo.notification_url as string,
+        email: eu.user?.email ?? "cliente@rovibes.com.br",
+        comissao: Number(corpo.marketplace_fee ?? 0),
+        minutos: compra ? 15 : 30,
+        chave: referencia.replace(":", "-"),
+      });
+      if ("erro" in pix) return resposta({ erro: pix.erro }, 502);
+      return resposta({ pix, teste, id: referencia.split(":")[1] });
+    }
 
     const r = await fetch("https://api.mercadopago.com/checkout/preferences", {
       method: "POST",

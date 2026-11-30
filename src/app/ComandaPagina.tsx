@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
 import { ArrowLeft, BadgePercent, Plus, QrCode as IconeQr, ReceiptText, Store, Truck, Users, X } from "lucide-react";
+import { FluxoPagamento, InicioPagamento, MeioPagamento } from "@/components/Pagamento";
 import { QrCode } from "@/components/Qr";
 import { Carregando } from "@/components/Carregando";
 import { reais } from "@/components/Formulario";
@@ -63,7 +64,6 @@ export function ComandaPagina() {
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [totais, setTotais] = useState<Totais | null>(null);
   const [pagamentos, setPagamentos] = useState<PagamentoComanda[]>([]);
-  const [pagando, setPagando] = useState(false);
   const [outroValor, setOutroValor] = useState<string | null>(null);
   const [erroPagamento, setErroPagamento] = useState("");
   const [busca, setBusca] = useSearchParams();
@@ -77,7 +77,8 @@ export function ComandaPagina() {
   const [aviso, setAviso] = useState("");
   const situacoes = useRef<Map<string, string> | null>(null);
   const [modelo, setModelo] = useState<ModeloAtendimento | null>(null);
-  const [pagandoPedido, setPagandoPedido] = useState<string | null>(null);
+  const [fluxo, setFluxo] = useState<{ valor: number | null; iniciar: (meio: MeioPagamento) => Promise<InicioPagamento & { pagamento?: string }> } | null>(null);
+  const pagando = fluxo !== null;
 
   const carregar = useCallback(async () => {
     const [c, p, g, d, t] = await Promise.all([
@@ -155,24 +156,27 @@ export function ComandaPagina() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voltouDoPagamento]);
 
-  const pagar = async (modo: "meus_itens" | "igual" | "total" | "valor", valor?: number) => {
-    setPagando(true);
+  const pagar = (modo: "meus_itens" | "igual" | "total" | "valor", valor?: number, estimado?: number) => {
     setErroPagamento("");
-    const { data, error } = await supabase.functions.invoke("mp-pagar", { body: { comanda: id, modo, valor: valor ?? null } });
-    if (error || !(data as { url?: string })?.url) {
-      let msg = (data as { erro?: string } | null)?.erro;
-      if (!msg && error && "context" in error) {
-        try {
-          msg = ((await (error as { context: Response }).context.json()) as { erro?: string }).erro;
-        } catch {
-          /* sem detalhe */
+    setFluxo({
+      valor: valor ?? estimado ?? null,
+      iniciar: async (meio) => {
+        const { data, error } = await supabase.functions.invoke("mp-pagar", { body: { comanda: id, modo, valor: valor ?? null, meio } });
+        const d = data as (InicioPagamento & { pagamento?: string; erro?: string }) | null;
+        if (error || (!d?.url && !d?.pix)) {
+          let msg = d?.erro;
+          if (!msg && error && "context" in error) {
+            try {
+              msg = ((await (error as { context: Response }).context.json()) as { erro?: string }).erro;
+            } catch {
+              /* sem detalhe */
+            }
+          }
+          throw new Error(msg ?? "O pagamento pelo App ainda não está disponível neste lugar.");
         }
-      }
-      setErroPagamento(msg ?? "O pagamento pelo App ainda não está disponível neste lugar.");
-      setPagando(false);
-      return;
-    }
-    window.location.href = (data as { url: string }).url;
+        return d;
+      },
+    });
   };
 
   useAoVivo("comanda", { pedidos: `comanda_id=eq.${id}`, comandas: `id=eq.${id}`, pagamentos: `comanda_id=eq.${id}` }, () => void carregar(), !!id);
@@ -220,21 +224,21 @@ export function ComandaPagina() {
   const aberta = comanda.situacao === "aberta";
   // Pré-pago: comanda sem mesa (balcão) ou lugar que cobra cada pedido na hora (atualização 035).
   const prepago = !!modelo && (!comanda.mesa || modelo.pagamento === "prepago");
-  const pagarAgora = async (pedido: string) => {
-    setPagandoPedido(pedido);
+  const pagarAgora = (pedido: string, valor: number | null) => {
     setErro("");
-    try {
-      const r = await pagarPedido(pedido);
-      if (r.url) window.location.href = r.url;
-      else {
-        setPagandoPedido(null);
-        void carregar();
-      }
-    } catch (e) {
-      setErro(mensagemDeErro(e));
-      setPagandoPedido(null);
+    // Cupom cobriu tudo: não há o que pagar, só libera o pedido.
+    if (valor === 0) {
+      void pagarPedido(pedido)
+        .catch((e) => setErro(mensagemDeErro(e)))
+        .finally(() => void carregar());
+      return;
     }
+    setFluxo({ valor, iniciar: (meio) => pagarPedido(pedido, meio) });
   };
+  // Retirada no balcão já paga: o QR aparece na hora, para a equipe entregar à pessoa certa.
+  const retiradaAtiva = pedidos.filter(
+    (p) => p.modalidade === "retirada" && p.usuario_id === eu && p.itens.some((i) => ["recebido", "preparo", "pronto", "saiu"].includes(i.situacao)),
+  );
   const prontosParaEntrega = pedidos.flatMap((p) => p.itens).filter((i) => i.situacao === "pronto" || i.situacao === "saiu").length;
   const nomeDe = (u: string | null) => (u ? (u === eu ? "Você" : pessoas.find((p) => p.id === u)?.nome ?? "Alguém da mesa") : "Equipe");
 
@@ -296,7 +300,9 @@ export function ComandaPagina() {
         </button>
       )}
 
-      {aberta && prontosParaEntrega > 0 && (
+      {aberta && retiradaAtiva.length > 0 && <CartaoRetirada comanda={comanda.id} pedidos={retiradaAtiva} />}
+
+      {aberta && prontosParaEntrega > 0 && retiradaAtiva.length === 0 && (
         <div className="mx-4 mt-3">
           <button className="botao h-11 w-full border-marca text-destaque" onClick={() => setQrAberto(true)}>
             <IconeQr className="h-4 w-4" />
@@ -349,10 +355,8 @@ export function ComandaPagina() {
                 {e.pedidos[0].observacao && <p className="border-t border-borda px-4 py-2 text-[12px] text-suave">Obs.: {e.pedidos[0].observacao}</p>}
                 {aberta && e.usuario_id === eu && itensEnvio.some((i) => i.situacao === "aguardando") && (
                   <div className="border-t border-borda px-4 py-3">
-                    <button className="botao-principal h-10 w-full rounded-full" disabled={pagandoPedido === e.pedidos[0].id} onClick={() => void pagarAgora(e.pedidos[0].id)}>
-                      {pagandoPedido === e.pedidos[0].id
-                        ? "Abrindo o pagamento..."
-                        : `Pagar agora · ${reais(itensEnvio.filter((i) => i.situacao === "aguardando").reduce((t, i) => t + i.preco * i.quantidade, 0))}`}
+                    <button className="botao-principal h-10 w-full rounded-full" onClick={() => pagarAgora(e.pedidos[0].id, itensEnvio.filter((i) => i.situacao === "aguardando").reduce((t, i) => t + i.preco * i.quantidade, 0))}>
+                      {`Pagar agora · ${reais(itensEnvio.filter((i) => i.situacao === "aguardando").reduce((t, i) => t + i.preco * i.quantidade, 0))}`}
                     </button>
                     <p className="mt-1.5 text-center text-[12px] text-suave">O pedido vai para o preparo assim que o pagamento for aprovado. Sem pagamento em 30 min, ele é cancelado.</p>
                   </div>
@@ -377,7 +381,9 @@ export function ComandaPagina() {
           >
             <span className="flex-1">
               {confirmando === "aprovado"
-                ? "Pagamento aprovado! Já entrou na conta da mesa."
+                ? prepago
+                  ? "Pagamento aprovado! Seu pedido foi para o preparo."
+                  : "Pagamento aprovado! Já entrou na conta da mesa."
                 : confirmando === "recusado"
                   ? "O pagamento não foi aprovado. Você pode tentar de novo ou pagar no caixa."
                   : "Confirmando seu pagamento com o Mercado Pago..."}
@@ -449,12 +455,12 @@ export function ComandaPagina() {
             <h2 className="font-semibold">Dividir a conta</h2>
             <p className="mt-0.5 text-[13px] text-suave">Escolha como quer pagar a sua parte. Já com o serviço.</p>
             <div className="mt-3 grid grid-cols-2 gap-2 text-center">
-              <button disabled={pagando} onClick={() => void pagar("meus_itens")} className="rounded-xl bg-elevado px-3 py-3 transition-colors hover:bg-borda">
+              <button disabled={pagando} onClick={() => pagar("meus_itens", undefined, totais.minha_parte_itens)} className="rounded-xl bg-elevado px-3 py-3 transition-colors hover:bg-borda">
                 <span className="block text-[12px] text-suave">Só o que eu pedi</span>
                 <span className="codigo mt-0.5 block text-lg font-semibold">{reais(totais.minha_parte_itens)}</span>
                 <span className="mt-1 block text-[12px] font-semibold text-destaque">Pagar</span>
               </button>
-              <button disabled={pagando} onClick={() => void pagar("igual")} className="rounded-xl bg-elevado px-3 py-3 transition-colors hover:bg-borda">
+              <button disabled={pagando} onClick={() => pagar("igual", undefined, totais.minha_parte_igual)} className="rounded-xl bg-elevado px-3 py-3 transition-colors hover:bg-borda">
                 <span className="block text-[12px] text-suave">Dividir igual ({totais.pessoas})</span>
                 <span className="codigo mt-0.5 block text-lg font-semibold">{reais(totais.minha_parte_igual)}</span>
                 <span className="mt-1 block text-[12px] font-semibold text-destaque">Pagar</span>
@@ -464,7 +470,7 @@ export function ComandaPagina() {
               <button disabled={pagando} className="botao h-10 text-[13px]" onClick={() => setOutroValor(outroValor === null ? "" : null)}>
                 Outro valor
               </button>
-              <button disabled={pagando} className="botao-principal h-10 text-[13px]" onClick={() => void pagar("total")}>
+              <button disabled={pagando} className="botao-principal h-10 text-[13px]" onClick={() => pagar("total", undefined, totais.falta)}>
                 Pagar tudo ({reais(totais.falta)})
               </button>
             </div>
@@ -509,6 +515,25 @@ export function ComandaPagina() {
 
       {qrAberto && <QrEntrega comanda={comanda.id} fechar={() => setQrAberto(false)} />}
 
+      {fluxo && (
+        <FluxoPagamento
+          valor={fluxo.valor}
+          titulo={comanda.estabelecimento.nome}
+          subtitulo={comanda.mesa ? `Mesa ${comanda.mesa.numero}` : "retirada no balcão"}
+          iniciar={fluxo.iniciar}
+          conferir={(r) => ({ pagamento: (r as { pagamento?: string }).pagamento ?? "" })}
+          aoAprovar={() => {
+            setFluxo(null);
+            setConfirmando("aprovado");
+            void carregar();
+          }}
+          fechar={() => {
+            setFluxo(null);
+            void carregar();
+          }}
+        />
+      )}
+
       {pedindo && (
         <FolhaPedido
           prepago={prepago}
@@ -520,6 +545,11 @@ export function ComandaPagina() {
           enviado={() => {
             setPedindo(false);
             void carregar();
+          }}
+          pagar={(pedido, valor) => {
+            setPedindo(false);
+            void carregar();
+            pagarAgora(pedido, valor);
           }}
         />
       )}
@@ -535,7 +565,9 @@ function FolhaPedido({
   prepago,
   fechar,
   enviado,
+  pagar,
 }: {
+  pagar: (pedido: string, valor: number) => void;
   comanda: string;
   estab: string;
   usuario: string;
@@ -596,20 +628,11 @@ function FolhaPedido({
       setEnviando(false);
       return setErro(mensagemDeErro(error));
     }
-    // Pré-pago: segue direto para o pagamento; o pedido só vai para o preparo depois de aprovado.
+    // Pré-pago: segue direto para o pagamento (Pix no app ou cartão); o pedido só vai para o preparo depois de aprovado.
     if (prepago && data) {
-      try {
-        const r = await pagarPedido(data as string);
-        if (r.url) {
-          window.location.href = r.url;
-          return;
-        }
-      } catch (e) {
-        setErro(`Pedido criado, mas o pagamento não abriu: ${mensagemDeErro(e)} Tente “Pagar agora” no pedido.`);
-        setEnviando(false);
-        window.setTimeout(enviado, 2500);
-        return;
-      }
+      setEnviando(false);
+      pagar(data as string, Math.max(0, total - desconto));
+      return;
     }
     setEnviando(false);
     enviado();
@@ -775,5 +798,53 @@ function QrEntrega({ comanda, fechar }: { comanda: string; fechar: () => void })
         <p className="mt-3 text-[12px] text-suave">O código muda a cada 30 segundos. Print não funciona.</p>
       </div>
     </div>
+  );
+}
+
+/** QR de retirada (muda a cada 30 s) com o andamento do pedido. Aparece assim que o pagamento é aprovado. */
+function CartaoRetirada({ comanda, pedidos }: { comanda: string; pedidos: Pedido[] }) {
+  const [codigo, setCodigo] = useState<string | null>(null);
+  const [erro, setErro] = useState("");
+  useEffect(() => {
+    let ativo = true;
+    const gerar = async () => {
+      if (document.hidden) return;
+      const { data, error } = await supabase.rpc("gerar_codigo_entrega", { p_comanda: comanda });
+      if (!ativo) return;
+      if (error) setErro(mensagemDeErro(error));
+      else {
+        setErro("");
+        setCodigo(data as string);
+      }
+    };
+    void gerar();
+    const t = window.setInterval(() => void gerar(), 30000);
+    const voltar = () => !document.hidden && void gerar();
+    document.addEventListener("visibilitychange", voltar);
+    return () => {
+      ativo = false;
+      window.clearInterval(t);
+      document.removeEventListener("visibilitychange", voltar);
+    };
+  }, [comanda]);
+  const itens = pedidos.flatMap((p) => p.itens).filter((i) => i.situacao !== "cancelado" && i.situacao !== "entregue" && i.situacao !== "aguardando");
+  const pronto = itens.length > 0 && itens.every((i) => i.situacao === "pronto" || i.situacao === "saiu");
+  const numeros = pedidos.map((p) => `#${p.numero}`).join(" · ");
+  return (
+    <section className="mx-4 mt-3 space-y-2">
+      <div className="rounded-[20px] bg-white p-4 text-center text-[#111318]">
+        <p className="text-[13px] font-semibold">QR de retirada · Pedido {numeros}</p>
+        <div className="mt-2 flex min-h-[244px] items-center justify-center">{codigo ? <QrCode texto={codigo} tamanho={220} /> : <p className="text-sm text-[#5D667A]">Gerando...</p>}</div>
+        {erro && <p className="mt-1 text-sm text-perigo">{erro}</p>}
+        <p className="mt-1 text-[12px] text-[#5D667A]">Mostre no balcão. Só você retira este pedido.</p>
+        <p className="text-[11.5px] text-[#5D667A]">Atualiza sozinho a cada 30 s</p>
+      </div>
+      <div className="cartao flex items-center gap-2.5 px-3 py-2.5">
+        <span className={clsx("shrink-0 rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold", pronto ? "bg-ok/15 text-ok" : "bg-amber-400/15 text-amber-400")}>
+          ● {pronto ? "Pronto para retirar" : "Em preparo"}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[13px] text-suave">{itens.map((i) => `${i.quantidade}× ${i.nome}`).join(" · ")}</span>
+      </div>
+    </section>
   );
 }

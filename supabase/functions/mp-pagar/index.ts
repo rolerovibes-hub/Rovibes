@@ -1,13 +1,13 @@
 // Cria o pagamento pelo App: o banco calcula o valor (com o login da pessoa) e o Mercado Pago gera o link de pagamento.
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { admin, CHAVE_ANON, cors, resposta, SITE, tokenDoEstab, URL_SUPABASE } from "../_compartilhado/mp.ts";
+import { admin, CHAVE_ANON, cors, criarPix, resposta, SITE, tokenDoEstab, URL_SUPABASE } from "../_compartilhado/mp.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     const autorizacao = req.headers.get("Authorization");
     if (!autorizacao) return resposta({ erro: "Entre na sua conta." }, 401);
-    const { comanda: comandaPedida, modo, valor, pedido } = await req.json();
+    const { comanda: comandaPedida, modo, valor, pedido, meio } = await req.json();
     const usuario = createClient(URL_SUPABASE, CHAVE_ANON, { global: { headers: { Authorization: autorizacao } }, auth: { persistSession: false } });
 
     // Pedido pré-pago (balcão ou mesa pré-paga) ou parte da conta da comanda.
@@ -27,6 +27,24 @@ Deno.serve(async (req) => {
     const comissao = conta.conectado ? Math.round(valorNum * Number(p.comissao_pct)) / 100 : 0;
     const origem = req.headers.get("origin") ?? SITE;
     const volta = `${origem}/comanda/${comanda}?pagamento=${p.pagamento_id}`;
+
+    // Pix direto: o app mostra o QR e o copia e cola, sem sair do RoVibes.
+    if (meio === "pix") {
+      const { data: eu } = await usuario.auth.getUser();
+      const pix = await criarPix(conta.token, {
+        valor: valorNum,
+        descricao: p.descricao,
+        referencia: p.pagamento_id,
+        notificacao: `${URL_SUPABASE}/functions/v1/mp-webhook?pagamento=${p.pagamento_id}`,
+        email: eu.user?.email ?? "cliente@rovibes.com.br",
+        comissao,
+        minutos: 30,
+        chave: p.pagamento_id,
+      });
+      if ("erro" in pix) return resposta({ erro: pix.erro }, 502);
+      await admin().from("pagamentos").update({ comissao }).eq("id", p.pagamento_id);
+      return resposta({ pix, pagamento: p.pagamento_id, valor: valorNum, teste: !conta.conectado, comanda });
+    }
 
     const corpo: Record<string, unknown> = {
       items: [{ id: p.pagamento_id, title: p.descricao, quantity: 1, unit_price: valorNum, currency_id: "BRL" }],

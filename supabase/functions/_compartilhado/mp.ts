@@ -47,3 +47,57 @@ export function meioDoMp(tipo: string | undefined) {
   if (tipo === "debit_card") return "debito";
   return "outro";
 }
+
+/** Comissão do RoVibes registrada no pagamento (checkout usa marketplace_fee; Pix direto usa application_fee). */
+export function comissaoDoMp(mp: { marketplace_fee?: number; application_fee?: number; fee_details?: { type?: string; amount?: number }[] }) {
+  if (mp.marketplace_fee != null) return Number(mp.marketplace_fee);
+  if (mp.application_fee != null) return Number(mp.application_fee);
+  const taxa = (mp.fee_details ?? []).find((f) => f.type === "application_fee");
+  return Number(taxa?.amount ?? 0);
+}
+
+/** Data no formato que o Mercado Pago aceita (horário de Brasília). */
+function dataMp(ms: number) {
+  const d = new Date(ms - 3 * 3600000);
+  return d.toISOString().replace("Z", "-03:00");
+}
+
+export interface PixGerado {
+  mp_id: string;
+  codigo: string;
+  expira: string;
+}
+
+/**
+ * Cria um pagamento Pix direto (sem página do Mercado Pago): devolve o código copia e cola.
+ * O app desenha o QR com a marca do RoVibes no centro.
+ */
+export async function criarPix(
+  token: string,
+  o: { valor: number; descricao: string; referencia: string; notificacao: string; email: string; comissao: number; minutos: number; chave: string },
+): Promise<PixGerado | { erro: string }> {
+  const corpo: Record<string, unknown> = {
+    transaction_amount: Math.round(o.valor * 100) / 100,
+    description: o.descricao.slice(0, 120),
+    payment_method_id: "pix",
+    payer: { email: o.email },
+    external_reference: o.referencia,
+    notification_url: o.notificacao,
+    date_of_expiration: dataMp(Date.now() + o.minutos * 60000),
+  };
+  if (o.comissao > 0) corpo.application_fee = o.comissao;
+  const r = await fetch("https://api.mercadopago.com/v1/payments", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "X-Idempotency-Key": `pix-${o.chave}-${Math.floor(Date.now() / 60000)}` },
+    body: JSON.stringify(corpo),
+  });
+  const pg = await r.json().catch(() => ({}));
+  const codigo = pg?.point_of_interaction?.transaction_data?.qr_code as string | undefined;
+  if (!r.ok || !codigo) {
+    console.error("Mercado Pago recusou o Pix", r.status, JSON.stringify(pg));
+    const msg = JSON.stringify(pg).toLowerCase();
+    if (msg.includes("key")) return { erro: "Este lugar ainda não recebe Pix pelo App. Pague com cartão." };
+    return { erro: "Não foi possível gerar o Pix agora. Tente de novo ou pague com cartão." };
+  }
+  return { mp_id: String(pg.id), codigo, expira: pg.date_of_expiration ?? new Date(Date.now() + o.minutos * 60000).toISOString() };
+}

@@ -1,3 +1,4 @@
+import type { MeioPagamento, PixGerado } from "@/components/Pagamento";
 import { useEffect, useRef } from "react";
 import { supabase } from "./supabase";
 
@@ -279,9 +280,10 @@ export async function buscarModelo(estab: string): Promise<ModeloAtendimento | n
 }
 
 /** Paga um pedido pré-pago no Mercado Pago. Devolve o link de pagamento, ou liberado=true se o cupom cobriu tudo. */
-export async function pagarPedido(pedido: string): Promise<{ url?: string; liberado?: boolean; comanda?: string }> {
-  const { data, error } = await supabase.functions.invoke("mp-pagar", { body: { pedido } });
-  if (error || !(data as { url?: string; liberado?: boolean })?.url && !(data as { liberado?: boolean })?.liberado) {
+export async function pagarPedido(pedido: string, meio: MeioPagamento = "cartao"): Promise<{ url?: string; pix?: PixGerado; pagamento?: string; valor?: number; liberado?: boolean; comanda?: string }> {
+  const { data, error } = await supabase.functions.invoke("mp-pagar", { body: { pedido, meio } });
+  const d = data as { url?: string; pix?: PixGerado; liberado?: boolean } | null;
+  if (error || (!d?.url && !d?.pix && !d?.liberado)) {
     let msg = (data as { erro?: string } | null)?.erro;
     if (!msg && error && "context" in error) {
       try {
@@ -292,7 +294,7 @@ export async function pagarPedido(pedido: string): Promise<{ url?: string; liber
     }
     throw new Error(msg ?? "Não foi possível iniciar o pagamento agora.");
   }
-  return data as { url?: string; liberado?: boolean; comanda?: string };
+  return data as { url?: string; pix?: PixGerado; pagamento?: string; valor?: number; liberado?: boolean; comanda?: string };
 }
 
 /** Pedido montado no cardápio, guardado até a pessoa entrar na comanda (mesa, balcão ou QR). */

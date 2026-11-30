@@ -1,3 +1,4 @@
+import type { MeioPagamento, PixGerado } from "@/components/Pagamento";
 import { supabase } from "./supabase";
 
 export type TipoEventoPessoa = "churrasco" | "aniversario" | "comemoracao" | "festa" | "outro";
@@ -126,9 +127,9 @@ export async function reservarAnfitriao(evento: string, itens: { cota_id: string
   return ((data ?? []) as { compra_id: string; total: number; gratis: boolean }[])[0];
 }
 
-async function chamarPagamento(corpo: Record<string, unknown>): Promise<{ url: string; teste: boolean }> {
+async function chamarPagamento(corpo: Record<string, unknown>): Promise<{ url?: string; pix?: PixGerado; teste: boolean }> {
   const { data, error } = await supabase.functions.invoke("mp-anfitriao", { body: corpo });
-  if (error || !(data as { url?: string })?.url) {
+  if (error || (!(data as { url?: string })?.url && !(data as { pix?: PixGerado })?.pix)) {
     let msg = (data as { erro?: string } | null)?.erro;
     if (!msg && error && "context" in error) {
       try {
@@ -139,11 +140,11 @@ async function chamarPagamento(corpo: Record<string, unknown>): Promise<{ url: s
     }
     throw new Error(msg ?? "Não foi possível abrir o pagamento agora.");
   }
-  return data as { url: string; teste: boolean };
+  return data as { url?: string; pix?: PixGerado; teste: boolean };
 }
 
-export const pagarCompraAnfitriao = (compra: string) => chamarPagamento({ compra });
-export const pagarImpulso = (evento: string, pacote: string) => chamarPagamento({ evento, pacote });
+export const pagarCompraAnfitriao = (compra: string, meio: MeioPagamento = "cartao") => chamarPagamento({ compra, meio });
+export const pagarImpulso = (evento: string, pacote: string, meio: MeioPagamento = "cartao") => chamarPagamento({ evento, pacote, meio });
 
 /** Ao voltar do Mercado Pago: pede ao servidor para conferir o pagamento. */
 export async function conferirVolta(tipo: "anfitriao" | "impulso", id: string, mpId: string | null) {

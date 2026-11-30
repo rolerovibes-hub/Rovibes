@@ -1,3 +1,4 @@
+import type { MeioPagamento, PixGerado } from "@/components/Pagamento";
 import { supabase } from "./supabase";
 
 export interface ItemVenda {
@@ -82,14 +83,14 @@ export async function reservarIngressos(evento: string, itens: { lote_id: string
 }
 
 /** Abre o pagamento no Mercado Pago (Pix ou cartão). */
-export async function pagarCompra(compra: string): Promise<{ url: string; teste: boolean }> {
-  const { data, error } = await supabase.functions.invoke("mp-ingresso", { body: { compra } });
+export async function pagarCompra(compra: string, meio: MeioPagamento = "cartao"): Promise<{ url?: string; pix?: PixGerado; total?: number; teste: boolean }> {
+  const { data, error } = await supabase.functions.invoke("mp-ingresso", { body: { compra, meio } });
   if (error) {
     const corpo = await (error as { context?: Response }).context?.json?.().catch(() => null);
     throw new Error(corpo?.erro ?? "Não foi possível abrir o pagamento agora.");
   }
   if ((data as { erro?: string })?.erro) throw new Error((data as { erro: string }).erro);
-  return data as { url: string; teste: boolean };
+  return data as { url?: string; pix?: PixGerado; total?: number; teste: boolean };
 }
 
 export async function meusIngressos(): Promise<MeuIngresso[] | null> {
