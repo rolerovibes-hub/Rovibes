@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, NavLink, useLocation, useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { Armchair, Bell, ChevronRight, Clapperboard, Home, Map, MoreVertical, PlusSquare, Search, UserRound, X } from "lucide-react";
 import { LeitorQr } from "@/components/Qr";
@@ -12,6 +12,7 @@ import { AcessoRapidoProvider, useAcessoRapido } from "./estadoAcesso";
 import { MenuFlutuante } from "./AcessoRapido";
 import { NovoStory } from "./NovoStory";
 import { EnviosProvider } from "@/lib/envios";
+import { AbasPermanentes } from "./AbasPermanentes";
 import { BarraEnvios } from "@/components/BarraEnvios";
 import { iniciarPush } from "@/lib/push";
 
@@ -141,7 +142,7 @@ function Estrutura() {
       )}
 
       <main className="flex-1 pb-24">
-        <Outlet />
+        <AbasPermanentes />
       </main>
 
       {comMenu && <MenuFlutuante />}
