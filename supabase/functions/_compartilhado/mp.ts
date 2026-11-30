@@ -127,6 +127,7 @@ export async function criarPix(
   if (!r.ok || !codigo) {
     console.error("Mercado Pago recusou o Pix", r.status, JSON.stringify(pg));
     const msg = JSON.stringify(pg).toLowerCase();
+    if (msg.includes("application_fee")) return { erro: "A conta Mercado Pago de quem recebe é a mesma da plataforma RoVibes. Conecte outra conta em Recebimentos ou pague com cartão." };
     if (msg.includes("key")) return { erro: "Quem recebe ainda não tem chave Pix no Mercado Pago. Pague com cartão." };
     // Mostra o motivo do Mercado Pago (curto) para sabermos o que ajustar.
     const motivo = String(pg?.message ?? pg?.cause?.[0]?.description ?? r.status).slice(0, 90);
