@@ -1,8 +1,8 @@
-import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { IconeConvite, IconePapo } from "@/components/IconesRoVibes";
 import { Link, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
-import { CalendarDays, ChevronRight, Flag, LocateFixed, MapPin, MoreVertical, Newspaper, PartyPopper, Plus, Store, Volume2, VolumeX } from "lucide-react";
+import { CalendarDays, Flag, MapPin, MoreVertical, Newspaper, PartyPopper, Plus, Store, Volume2, VolumeX } from "lucide-react";
 import { JanelaDenuncia } from "@/components/Denunciar";
 import { contarComentarios, FolhaComentarios } from "@/components/Comentarios";
 import { Carregando } from "@/components/Carregando";
@@ -10,13 +10,13 @@ import { Avatar } from "@/components/Avatar";
 import { useSessao } from "@/lib/sessao";
 import { supabase } from "@/lib/supabase";
 import { seguirPessoa } from "@/lib/pessoas";
-import { distanciaKm, km, Lugar, pedirLocalizacao, quando, useVitrine } from "./dados";
+import { distanciaKm, Lugar, pedirLocalizacao, quando, useVitrine } from "./dados";
 import { useResumos } from "./presenca";
 import { alternarCurtida, buscarFeed, buscarStories, seguirLugar, buscarStoriesPessoas, GrupoStories, PublicacaoApp, tempoAtras } from "./conteudo";
 import { NovoStory } from "./NovoStory";
 import { VisorStories } from "./VisorStories";
-import { ParaVoceAgora } from "./ParaVoce";
-import { EventosDaGalera } from "./EventosDaGalera";
+import { CartaoSugestao, chaveSugestao, montarSugestoes, Sugestao } from "./FeedSugestoes";
+import { EventoParaMim, eventosParaMim } from "@/lib/eventosPessoa";
 import { VideoPost } from "@/components/VideoPost";
 
 /** Compartilhar uma publicação (link que abre direto nela). */
@@ -55,9 +55,9 @@ function usePosicaoSilenciosa() {
 export function Feed() {
   const { sessao, perfil } = useSessao();
   const usuario = sessao!.user.id;
-  const { lugares, carregando } = useVitrine();
+  const { lugares, eventos, carregando } = useVitrine();
   const { resumos } = useResumos(null);
-  const { pos, pedir } = usePosicaoSilenciosa();
+  const { pos } = usePosicaoSilenciosa();
   const [grupos, setGrupos] = useState<GrupoStories[]>([]);
   const [gruposLugares, setGruposLugares] = useState<GrupoStories[]>([]);
   const [pubs, setPubs] = useState<PublicacaoApp[] | null>(null);
@@ -153,6 +153,35 @@ export function Feed() {
       return (lb ? emAlta.peso(lb) : 0) - (la ? emAlta.peso(la) : 0);
     });
   }, [gruposLugares, lugares, emAlta]);
+
+  // Lugares e eventos que entram no meio das publicações.
+  const [recomendados, setRecomendados] = useState<{ estabelecimento_id: string; motivos: string[]; evento_nome: string | null; distancia_m: number | null }[]>([]);
+  const [daGalera, setDaGalera] = useState<EventoParaMim[]>([]);
+  useEffect(() => {
+    void supabase
+      .rpc("recomendados", { p_lat: pos?.[0] ?? null, p_lng: pos?.[1] ?? null, p_limite: 10 })
+      .then(({ data, error }) => setRecomendados(error ? [] : ((data ?? []) as typeof recomendados)));
+    void eventosParaMim(pos).then(setDaGalera);
+  }, [pos]);
+  const sugestoes = useMemo(() => {
+    const porId = new Map(lugares.map((l) => [l.id, l]));
+    const agora = Date.now();
+    const eventoHoje = new Map<string, string>();
+    for (const e of eventos) {
+      const t = new Date(e.inicio).getTime();
+      if (e.estabelecimento && t - agora < 18 * 3600 * 1000 && !eventoHoje.has(e.estabelecimento.id)) eventoHoje.set(e.estabelecimento.id, e.nome);
+    }
+    const perto: Sugestao[] = emAlta.lista.slice(0, 6).map((l) => ({ tipo: "perto", lugar: l, resumo: resumos.get(l.id), distancia: dist(l), destaque: eventoHoje.get(l.id) ?? null }));
+    const combina: Sugestao[] = recomendados
+      .filter((r) => porId.has(r.estabelecimento_id))
+      .map((r) => {
+        const l = porId.get(r.estabelecimento_id)!;
+        return { tipo: "combina", lugar: l, motivos: r.motivos ?? [], destaque: r.evento_nome ?? eventoHoje.get(l.id) ?? null, distancia: r.distancia_m != null ? r.distancia_m / 1000 : dist(l) };
+      });
+    const destaque: Sugestao[] = eventos.filter((e) => new Date(e.inicio).getTime() - agora < 7 * 86400 * 1000).slice(0, 6).map((e) => ({ tipo: "evento", evento: e }));
+    const galera: Sugestao[] = daGalera.slice(0, 6).map((e) => ({ tipo: "galera", evento: e }));
+    return montarSugestoes({ perto, evento: destaque, combina, galera });
+  }, [lugares, eventos, emAlta, resumos, dist, recomendados, daGalera]);
 
   // Pessoas que eu já sigo (ou pedi para seguir): sem o botão Seguir.
   const [sigoPessoas, setSigoPessoas] = useState<Set<string>>(new Set());
@@ -264,13 +293,13 @@ export function Feed() {
               </button>
             </div>
           </li>
-          {outrosGrupos.map((gr, i) => {
+          {[...outrosGrupos.map((gr, i) => ({ gr, abrir: () => setVisor({ lista: "pessoas", inicio: temMeu ? i + 1 : i }) })), ...storiesEmAlta.map((gr, i) => ({ gr, abrir: () => setVisor({ lista: "lugares", inicio: i }) }))].map(({ gr, abrir }) => {
             const capa = gr.stories[0]?.foto_url;
             const nome = gr.tipo === "pessoa" ? gr.autor.usuario || gr.autor.nome : gr.autor.nome;
             return (
               <li key={`${gr.tipo}-${gr.autor.id}`} className="shrink-0">
                 <button
-                  onClick={() => setVisor({ lista: "pessoas", inicio: temMeu ? i + 1 : i })}
+                  onClick={abrir}
                   className={clsx("block h-[150px] w-[92px] rounded-2xl p-[2px]", gr.vistos ? "bg-borda" : "bg-gradient-to-br from-marca via-fuchsia-400 to-marca")}
                   aria-label={`Story de ${nome}`}
                 >
@@ -294,54 +323,18 @@ export function Feed() {
         </ul>
       </section>
 
-      {carregando ? (
-        <Carregando compacto />
-      ) : (
-        <>
-          {storiesEmAlta.length > 0 ? (
-            <StoriesEmAlta
-              grupos={storiesEmAlta}
-              lugares={lugares}
-              resumos={resumos}
-              distancia={dist}
-              abrir={(i) => setVisor({ lista: "lugares", inicio: i })}
-              acao={
-                !pos && (
-                  <button onClick={() => void pedir()} className="inline-flex items-center gap-1 text-[12px] font-medium text-destaque">
-                    <LocateFixed className="h-3.5 w-3.5" />
-                    Perto de mim
-                  </button>
-                )
-              }
-            />
-          ) : (
-            <Carrossel
-              titulo="Em alta"
-              acao={
-                !pos && (
-                  <button onClick={() => void pedir()} className="inline-flex items-center gap-1 text-[12px] font-medium text-destaque">
-                    <LocateFixed className="h-3.5 w-3.5" />
-                    Perto de mim
-                  </button>
-                )
-              }
-              lugares={emAlta.lista}
-              distancia={dist}
-            />
-          )}
-        </>
-      )}
-
       <PedirNotificacoes />
-      {!carregando && <ParaVoceAgora lugares={lugares} pos={pos} usuario={usuario} />}
-      <EventosDaGalera pos={pos} />
 
-      {/* Publicações */}
-      <section className="mt-5">
-        <h2 className="px-4 text-[17px] font-semibold">Publicações</h2>
-
-        {pubs === null ? (
+      {/* Publicações, com lugares e eventos no meio (1 cartão a cada 2 publicações) */}
+      <section className="mt-1">
+        {pubs === null || carregando ? (
           <Carregando compacto />
+        ) : pubs.length === 0 && sugestoes.length > 0 ? (
+          <ul className="space-y-3 px-2.5 pt-2">
+            {sugestoes.map((sg) => (
+              <CartaoSugestao key={chaveSugestao(sg)} s={sg} />
+            ))}
+          </ul>
         ) : pubs.length === 0 ? (
           <div className="px-6 py-12 text-center">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-destaque-suave text-destaque">
@@ -351,15 +344,18 @@ export function Feed() {
           </div>
         ) : (
           <>
-          <ul className="space-y-3 px-2.5 pt-3">
-            {pubs.map((p) => {
+          <ul className="space-y-3 px-2.5 pt-2">
+            {pubs.map((p, indice) => {
+              const sugestao = indice % 2 === 0 ? sugestoes[indice / 2] : undefined;
               const ehPessoa = p.tipo === "pessoa" && !!p.pessoa;
               const minha = ehPessoa && p.pessoa!.id === usuario;
               const tipoPub = ehPessoa ? "pessoa" : "lugar";
               const linkAutor = ehPessoa ? (minha ? "/perfil" : `/p/${p.pessoa!.usuario}`) : `/lugar/${p.estabelecimento.id}`;
               const ondeFoi = ehPessoa ? p.local : null;
               return (
-                <li key={p.id} className="relative overflow-hidden rounded-[20px] border border-borda/60 bg-superficie">
+                <Fragment key={p.id}>
+                {sugestao && <CartaoSugestao s={sugestao} />}
+                <li className="relative overflow-hidden rounded-[20px] border border-borda/60 bg-superficie">
                   {/* Quem publicou, onde e quando */}
                   <div className="flex items-center gap-2.5 px-3 pb-2 pt-3">
                     <Link to={linkAutor} className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -492,6 +488,7 @@ export function Feed() {
                     </button>
                   </div>
                 </li>
+                </Fragment>
               );
             })}
           </ul>
@@ -600,108 +597,5 @@ export function Feed() {
         />
       )}
     </div>
-  );
-}
-
-function Carrossel({ titulo, acao, lugares, distancia }: { titulo: string; acao?: ReactNode; lugares: Lugar[]; distancia: (l: Lugar) => number | null }) {
-  if (!lugares.length) return null;
-  return (
-    <section className="mt-4">
-      <div className="mb-2.5 flex items-center justify-between gap-2 px-4">
-        <Link to="/pesquisar" className="inline-flex items-center gap-1 text-[17px] font-semibold">
-          {titulo}
-          <ChevronRight className="h-4 w-4" />
-        </Link>
-        {acao}
-      </div>
-      <ul className="flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-        {lugares.map((l) => {
-          const d = distancia(l);
-          const img = l.capa_url ?? l.logo_url;
-          return (
-            <li key={l.id} className="w-[128px] shrink-0">
-              <Link to={`/lugar/${l.id}`} className="cartao block overflow-hidden">
-                {img ? (
-                  <img src={img} alt="" className="aspect-[4/3] w-full object-cover" loading="lazy" />
-                ) : (
-                  <span className="flex aspect-[4/3] w-full items-center justify-center bg-elevado text-suave">
-                    <Store className="h-7 w-7" />
-                  </span>
-                )}
-                <span className="block px-2.5 py-2">
-                  <span className="block truncate text-[14px] font-semibold">{l.nome}</span>
-                  <span className="block truncate text-[12px] text-suave">{l.categoria?.nome ?? l.bairro ?? ""}</span>
-                  <span className="codigo mt-1 block text-[12px] text-suave">{d != null ? km(d) : l.bairro ?? " "}</span>
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
-const NOME_MOVIMENTO: Record<string, string> = { cheio: "Cheio", moderado: "Moderado", tranquilo: "Tranquilo" };
-
-/** "Em alta": stories dos estabelecimentos em cards verticais; toque abre em tela cheia. */
-function StoriesEmAlta({
-  grupos,
-  lugares,
-  resumos,
-  distancia,
-  abrir,
-  acao,
-}: {
-  grupos: GrupoStories[];
-  lugares: Lugar[];
-  resumos: ReturnType<typeof useResumos>["resumos"];
-  distancia: (l: Lugar) => number | null;
-  abrir: (i: number) => void;
-  acao?: ReactNode;
-}) {
-  const porId = new Map(lugares.map((l) => [l.id, l]));
-  return (
-    <section className="mt-4" aria-label="Em alta">
-      <div className="mb-2.5 flex items-center justify-between gap-2 px-4">
-        <Link to="/pesquisar" className="inline-flex items-center gap-1 text-[17px] font-semibold">
-          Em alta
-          <ChevronRight className="h-4 w-4" />
-        </Link>
-        {acao}
-      </div>
-      <ul className="flex gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-        {grupos.map((g, i) => {
-          const l = porId.get(g.autor.id);
-          const d = l ? distancia(l) : null;
-          const mov = resumos.get(g.autor.id)?.movimento;
-          const capa = g.stories[g.stories.length - 1]?.foto_url;
-          return (
-            <li key={g.autor.id} className="shrink-0">
-              <button
-                onClick={() => abrir(i)}
-                className={clsx("relative block h-[196px] w-[116px] overflow-hidden rounded-2xl bg-elevado text-left", !g.vistos && "ring-2 ring-magenta ring-offset-2 ring-offset-fundo")}
-                aria-label={`Stories de ${g.autor.nome}`}
-              >
-                {capa && <img src={capa} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />}
-                <span className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/75" />
-                {g.autor.logo_url ? (
-                  <img loading="lazy" src={g.autor.logo_url} alt="" className="absolute left-2 top-2 h-9 w-9 rounded-full border-2 border-white object-cover" />
-                ) : (
-                  <span className="absolute left-2 top-2 flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-elevado text-suave">
-                    <Store className="h-4 w-4" />
-                  </span>
-                )}
-                {mov && <span className="absolute right-2 top-2.5 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur">{NOME_MOVIMENTO[mov] ?? mov}</span>}
-                <span className="absolute inset-x-2 bottom-2 text-white">
-                  <span className="block truncate text-[13px] font-semibold leading-tight">{g.autor.nome}</span>
-                  <span className="block truncate text-[11px] opacity-85">{d != null ? km(d) : l?.bairro ?? ""}</span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
   );
 }
