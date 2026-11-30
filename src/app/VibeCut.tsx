@@ -53,15 +53,19 @@ export const km = (d: number) => (d < 1 ? `${Math.round(d * 1000)} m` : `${Strin
  * VibeCut: vídeos verticais dos rolês em tela cheia.
  * "Ao vivo agora" mostra só o que foi gravado num lugar nas últimas 2 horas, com o botão "Ir para lá".
  */
+/** Onde a pessoa parou no VibeCut (vale por 30 min): ao voltar, continua no mesmo vídeo. */
+let memoria: { chave: string; modo: Modo; lista: Corte[]; fim: boolean; atual: number; em: number } | null = null;
+
 export function VibeCut() {
   const { sessao } = useSessao();
   const eu = sessao?.user.id ?? "";
-  const [modo, setModo] = useState<Modo>("ao_vivo");
+  const [mem] = useState(() => (memoria && Date.now() - memoria.em < 30 * 60 * 1000 ? memoria : null));
+  const [modo, setModo] = useState<Modo>(mem?.modo ?? "ao_vivo");
   const [doLugar, setDoLugar] = useState<{ id: string; nome: string } | null>(null);
-  const [lista, setLista] = useState<Corte[] | null>(null);
-  const [fim, setFim] = useState(false);
+  const [lista, setLista] = useState<Corte[] | null>(mem?.lista ?? null);
+  const [fim, setFim] = useState(mem?.fim ?? false);
   const [erro, setErro] = useState("");
-  const [atual, setAtual] = useState(0);
+  const [atual, setAtual] = useState(mem?.atual ?? 0);
   const [mudo, setMudo] = useState(true);
   const [pausado, setPausado] = useState(false);
   const [pos, setPos] = useState<[number, number] | null>(null);
@@ -73,7 +77,9 @@ export function VibeCut() {
   const [semAoVivo, setSemAoVivo] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
   const carregando = useRef(false);
-  const primeiraVez = useRef(true);
+  const primeiraVez = useRef(!mem);
+  const restaurar = useRef(!!mem);
+  const chave = `${modo}|${doLugar?.id ?? ""}`;
 
   useEffect(() => {
     document.title = "VibeCut · RoVibes";
@@ -101,6 +107,13 @@ export function VibeCut() {
 
   // Recarrega ao trocar de aba (Ao vivo / Para você) ou ao abrir "do mesmo lugar".
   useEffect(() => {
+    // Voltou ao VibeCut: continua no mesmo vídeo em vez de recomeçar.
+    if (restaurar.current && mem && mem.chave === chave) {
+      const i = mem.atual;
+      requestAnimationFrame(() => caixa.current?.scrollTo({ top: i * (caixa.current?.clientHeight ?? 0) }));
+      return;
+    }
+    restaurar.current = false;
     let vivo = true;
     setLista(null);
     setFim(false);
@@ -123,7 +136,12 @@ export function VibeCut() {
     return () => {
       vivo = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buscar, modo, doLugar]);
+
+  useEffect(() => {
+    if (lista && !doLugar) memoria = { chave, modo, lista, fim, atual, em: Date.now() };
+  }, [lista, fim, atual, modo, doLugar, chave]);
 
   const maisVideos = useCallback(async () => {
     if (!lista || fim || carregando.current) return;
