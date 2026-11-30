@@ -1,5 +1,5 @@
 import { ConectarMercadoPago } from "@/components/ConectarMercadoPago";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import clsx from "clsx";
 import { ArrowLeft, ImagePlus, LocateFixed, Plus, Trash2 } from "lucide-react";
@@ -94,7 +94,6 @@ export function CriarEventoPessoa() {
 
   const pago = cotas.some((c) => numero(c.preco) > 0);
   const taxa = regras?.taxa_pct ?? 0;
-  const exemplo = useMemo(() => cotas.find((c) => numero(c.preco) > 0), [cotas]);
 
   if (regras === undefined || !carregado) return <Carregando />;
   if (regras === null)
@@ -310,15 +309,14 @@ export function CriarEventoPessoa() {
             <div className="cartao p-4 text-sm">
               <h2 className="font-semibold">Você é o anfitrião e recebe o valor</h2>
               <p className="mt-1 text-suave">
-                O pagamento (Pix ou cartão) cai na sua conta Mercado Pago. O RoVibes desconta {String(taxa).replace(".", ",")}% de cada venda.
-                {exemplo && ` Num ingresso de ${reais(numero(exemplo.preco))}, você recebe ${reais(numero(exemplo.preco) * (1 - taxa / 100))}.`}
+                O pagamento (Pix ou cartão) cai direto na sua conta Mercado Pago.
               </p>
             </div>
-            <ConectarMercadoPago volta={window.location.pathname + window.location.search} taxa={taxa} compacto={regras.mp_conectado} />
+            <ConectarMercadoPago volta={window.location.pathname + window.location.search} compacto={regras.mp_conectado} />
             {!jaAceitou && (
               <div id="campo-termos" className={clsx("cartao p-4", erro.includes("termos") && !aceito && "border-perigo ring-2 ring-perigo/40")}>
                 <h2 className="font-semibold">Termos de venda de ingressos</h2>
-                <div className="mt-2 max-h-56 overflow-y-auto whitespace-pre-line rounded-lg bg-fundo p-3 text-[13px] leading-relaxed text-suave">{regras.termos}</div>
+                <div className="mt-2 max-h-56 overflow-y-auto whitespace-pre-line rounded-lg bg-fundo p-3 text-[13px] leading-relaxed text-suave">{regras.termos.split("{taxa}").join(`${String(taxa).replace(".", ",")}%`)}</div>
                 <label className="mt-3 flex items-start gap-2 text-sm">
                   <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[rgb(var(--marca))]" checked={aceito} onChange={(e) => setAceito(e.target.checked)} />
                   Li e aceito os termos de venda de ingressos e tenho 18 anos ou mais.

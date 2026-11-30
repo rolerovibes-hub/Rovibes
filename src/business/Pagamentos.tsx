@@ -115,10 +115,7 @@ export function Pagamentos() {
           <p className="text-[13px] text-suave">Opcional (0 a 20%). Aparece separado na conta do cliente, e o garçom pode tirar a pedido do cliente.</p>
         </section>
 
-        <section className="space-y-2">
-          {id && <ConectarMercadoPago estab={id} volta={window.location.pathname + window.location.search} taxa={3} />}
-          <p className="px-1 text-[13px] text-suave">O RoVibes fica com 3% de cada pagamento feito pelo App. Pagamentos no caixa não têm comissão.</p>
-        </section>
+        <section className="space-y-2">{id && <ConectarMercadoPago estab={id} volta={window.location.pathname + window.location.search} />}</section>
       </div>
 
       <section className="cartao p-4">

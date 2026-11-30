@@ -190,6 +190,9 @@ export function EventosPessoasAdmin() {
 
       {aba === "termos" && (
         <Secao titulo={`Termos de venda de ingressos · versão ${regras.termos_versao}`}>
+          <p className="mb-2 text-[13px] text-suave">
+            Escreva <code className="codigo">{"{taxa}"}</code> onde a taxa deve aparecer: o App troca pela taxa em vigor. A taxa não aparece em nenhuma outra tela.
+          </p>
           <textarea rows={22} className="entrada py-2 font-mono text-[13px]" value={regras.termos} onChange={(e) => setRegras({ ...regras, termos: e.target.value })} />
         </Secao>
       )}

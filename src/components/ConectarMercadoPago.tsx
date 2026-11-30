@@ -17,7 +17,7 @@ function LogoMp() {
  * Ligação da conta Mercado Pago com o RoVibes (anfitrião, ou estabelecimento quando `estab` vem preenchido).
  * A pessoa autoriza na página do próprio Mercado Pago; o RoVibes nunca vê a senha.
  */
-export function ConectarMercadoPago({ estab, volta, taxa, compacto = false }: { estab?: string; volta: string; taxa?: number | null; compacto?: boolean }) {
+export function ConectarMercadoPago({ estab, volta, compacto = false }: { estab?: string; volta: string; compacto?: boolean }) {
   const [busca, setBusca] = useSearchParams();
   const [sit, setSit] = useState<Situacao | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -92,20 +92,7 @@ export function ConectarMercadoPago({ estab, volta, taxa, compacto = false }: { 
             <Check className="h-4 w-4" strokeWidth={2.8} />
           </span>
         </div>
-        {!compacto && (
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            {taxa != null && (
-              <div className="rounded-xl bg-elevado px-3 py-2">
-                <p className="text-[11.5px] text-suave">Taxa RoVibes</p>
-                <p className="font-semibold">{String(taxa).replace(".", ",")}% por venda</p>
-              </div>
-            )}
-            <div className="rounded-xl bg-elevado px-3 py-2">
-              <p className="text-[11.5px] text-suave">Recebe por</p>
-              <p className="font-semibold">Pix e cartão</p>
-            </div>
-          </div>
-        )}
+        {!compacto && <p className="mt-3 rounded-xl bg-elevado px-3 py-2 text-[13px] text-suave">Recebe por Pix e cartão, direto na conta.</p>}
         {aviso && <p className="mt-3 rounded-lg bg-ok/10 px-3 py-2 text-sm text-ok">{aviso}</p>}
         {erro && <p className="mt-3 rounded-lg bg-perigo/10 px-3 py-2 text-sm text-perigo">{erro}</p>}
         {!compacto && (
