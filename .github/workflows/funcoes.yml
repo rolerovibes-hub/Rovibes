@@ -30,21 +30,21 @@ jobs:
             exit 1
           fi
       - name: Publicar mp-pagar
-        run: supabase functions deploy mp-pagar --project-ref "$PROJETO" --use-api
+        run: supabase functions deploy mp-pagar --project-ref "$PROJETO" --use-api --yes
       - name: Publicar mp-webhook (recebe avisos do Mercado Pago, sem login)
-        run: supabase functions deploy mp-webhook --project-ref "$PROJETO" --no-verify-jwt --use-api
+        run: supabase functions deploy mp-webhook --project-ref "$PROJETO" --no-verify-jwt --use-api --yes
       - name: Publicar mp-ingresso
-        run: supabase functions deploy mp-ingresso --project-ref "$PROJETO" --use-api
+        run: supabase functions deploy mp-ingresso --project-ref "$PROJETO" --use-api --yes
       - name: Publicar mp-reembolso
-        run: supabase functions deploy mp-reembolso --project-ref "$PROJETO" --use-api
+        run: supabase functions deploy mp-reembolso --project-ref "$PROJETO" --use-api --yes
       - name: Publicar mp-anfitriao
-        run: supabase functions deploy mp-anfitriao --project-ref "$PROJETO" --use-api
+        run: supabase functions deploy mp-anfitriao --project-ref "$PROJETO" --use-api --yes
       - name: Publicar contas-sistema (usuários do Business e do Job)
-        run: supabase functions deploy contas-sistema --project-ref "$PROJETO" --use-api
+        run: supabase functions deploy contas-sistema --project-ref "$PROJETO" --use-api --yes
       - name: Publicar contas-gestao (equipe da Gestão RoVibes)
-        run: supabase functions deploy contas-gestao --project-ref "$PROJETO" --use-api
+        run: supabase functions deploy contas-gestao --project-ref "$PROJETO" --use-api --yes
       - name: Publicar musicas-livres (biblioteca de músicas livres)
-        run: supabase functions deploy musicas-livres --project-ref "$PROJETO" --use-api
+        run: supabase functions deploy musicas-livres --project-ref "$PROJETO" --use-api --yes
       - name: Chaves das notificações (cria uma vez, sem mostrar no log)
         run: |
           if supabase secrets list --project-ref "$PROJETO" | grep -q VAPID_PRIVADA; then
@@ -69,6 +69,6 @@ jobs:
             echo "Firebase configurado."
           fi
       - name: Publicar enviar-push (o banco chama, sem login)
-        run: supabase functions deploy enviar-push --project-ref "$PROJETO" --no-verify-jwt --use-api
+        run: supabase functions deploy enviar-push --project-ref "$PROJETO" --no-verify-jwt --use-api --yes
       - name: Ligar o banco à função de envio
         run: curl -fsS "https://$PROJETO.supabase.co/functions/v1/enviar-push" > /dev/null && echo "Função de envio respondeu."
