@@ -266,7 +266,15 @@ export async function regravarVideo(arquivo: Blob, op: OpcoesVideo, aoProgresso?
 /** Envia para o armazenamento com progresso (0 a 1). Sem link assinado, envia do jeito comum. */
 export async function subirComProgresso(balde: string, caminho: string, arquivo: Blob, tipo: string, aoProgresso?: (p: number) => void): Promise<string> {
   // Serviço de mídia próprio (R2) ligado: fotos com versões, vídeo e áudio sem custo de entrega.
-  if (usaR2()) return enviarParaR2(balde, caminho, arquivo, tipo, aoProgresso);
+  if (usaR2()) {
+    try {
+      return await enviarParaR2(balde, caminho, arquivo, tipo, aoProgresso);
+    } catch (e) {
+      // Serviço de mídia fora do ar: o envio segue pelo caminho antigo, sem a pessoa perder a publicação.
+      console.warn("[mídia] R2 indisponível, enviando pelo Supabase", e);
+      aoProgresso?.(0);
+    }
+  }
   const assinado = await supabase.storage.from(balde).createSignedUploadUrl(caminho);
   let foi = false;
   if (!assinado.error && assinado.data?.signedUrl) {

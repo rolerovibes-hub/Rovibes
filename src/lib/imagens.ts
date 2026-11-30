@@ -88,8 +88,12 @@ export async function enviarFoto(estabelecimentoId: string, arquivo: File, prefi
   const blob = await reduzirImagem(arquivo);
   const caminho = `${estabelecimentoId}/${prefixo}-${crypto.randomUUID()}.jpg`;
   if (usaR2()) {
-    const url = await enviarParaR2(BALDE, caminho, blob, "image/jpeg", undefined, estabelecimentoId);
-    return { url, caminho: url };
+    try {
+      const url = await enviarParaR2(BALDE, caminho, blob, "image/jpeg", undefined, estabelecimentoId);
+      return { url, caminho: url };
+    } catch (e) {
+      console.warn("[mídia] R2 indisponível, enviando pelo Supabase", e); // segue pelo caminho antigo
+    }
   }
   const { error } = await supabase.storage.from(BALDE).upload(caminho, blob, { cacheControl: CACHE_ANO, contentType: "image/jpeg" });
   if (error) throw error;

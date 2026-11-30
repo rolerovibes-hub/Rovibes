@@ -6,7 +6,7 @@ import { supabase } from "./supabase";
  * Com VITE_MIDIA_URL definido, fotos, áudios e vídeos vão para o R2 (Cloudflare), sem custo de entrega;
  * sem ele, tudo continua no Supabase Storage como antes.
  */
-export const MIDIA_URL = ((import.meta.env.VITE_MIDIA_URL as string | undefined) ?? "").replace(/\/$/, "");
+export const MIDIA_URL = ((import.meta.env.VITE_MIDIA_URL as string | undefined) ?? "https://midia.rovibes.com.br").replace(/\/$/, "");
 export const usaR2 = () => !!MIDIA_URL;
 
 /** Larguras das versões de cada foto (a de 1280 é a principal). */
