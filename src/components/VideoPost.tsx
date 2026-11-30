@@ -31,19 +31,27 @@ export function VideoPost({
   useEffect(() => {
     const el = v.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
+    let naTela = false;
     const obs = new IntersectionObserver(
       ([e]) => {
-        if (e.isIntersecting && e.intersectionRatio > 0.6) void el.play().catch(() => undefined);
+        naTela = e.isIntersecting && e.intersectionRatio > 0.6;
+        if (naTela) void el.play().catch(() => undefined);
         else el.pause();
       },
       { threshold: [0, 0.6, 1] },
     );
+    // Voltou do bloqueio de tela: o vídeo que estava na tela volta a tocar.
+    const voltar = () => {
+      if (document.visibilityState === "visible" && naTela) void el.play().catch(() => undefined);
+    };
+    document.addEventListener("visibilitychange", voltar);
     obs.observe(el);
     const aproximar = new IntersectionObserver(([e]) => e.isIntersecting && setPerto(true), { rootMargin: "100% 0px" });
     aproximar.observe(el);
     return () => {
       obs.disconnect();
       aproximar.disconnect();
+      document.removeEventListener("visibilitychange", voltar);
     };
   }, []);
 

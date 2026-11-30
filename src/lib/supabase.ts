@@ -15,12 +15,33 @@ const contextoForcado = typeof window !== "undefined" ? (window as unknown as { 
 export const contextoAtual = contextoForcado ?? (typeof window !== "undefined" ? contextoDe(window.location.pathname) : "app");
 export const sessaoDoSistema = contextoAtual === "sistema";
 
+/**
+ * Pedidos ao banco com prazo: no celular, depois de bloquear e desbloquear a tela, uma conexão "morta"
+ * podia deixar o app esperando para sempre (travado). Agora o pedido desiste em 25 s e o app segue.
+ * Envio de arquivos (storage) fica sem prazo, porque vídeo pode demorar.
+ */
+const fetchComPrazo: typeof fetch = (entrada, opcoes) => {
+  const url = typeof entrada === "string" ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+  if (/\/storage\/v1\/object\//.test(url) || opcoes?.signal) return fetch(entrada, opcoes);
+  const controle = new AbortController();
+  const t = setTimeout(() => controle.abort(), 25000);
+  return fetch(entrada, { ...opcoes, signal: controle.signal }).finally(() => clearTimeout(t));
+};
+
+/**
+ * Trava do login sem o "navigator.locks" do navegador: no iPhone, ao voltar do bloqueio de tela,
+ * essa trava podia ficar presa e congelar todos os pedidos do app até fechar e abrir de novo.
+ */
+const semTravaDoNavegador = async <R,>(_nome: string, _espera: number, fn: () => Promise<R>): Promise<R> => fn();
+
 // Sem as variáveis (ex.: antes de ligar o Supabase), cria um cliente que só falha ao ser usado.
 export const supabase = createClient(
   __SUPABASE_URL__ || "https://sem-banco.invalid",
   __SUPABASE_CHAVE__ || "sem-chave",
   {
+    global: { fetch: fetchComPrazo },
     auth: {
+      lock: semTravaDoNavegador,
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: contextoAtual === "app",
