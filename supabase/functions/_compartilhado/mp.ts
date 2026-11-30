@@ -96,8 +96,10 @@ export async function criarPix(
   if (!r.ok || !codigo) {
     console.error("Mercado Pago recusou o Pix", r.status, JSON.stringify(pg));
     const msg = JSON.stringify(pg).toLowerCase();
-    if (msg.includes("key")) return { erro: "Este lugar ainda não recebe Pix pelo App. Pague com cartão." };
-    return { erro: "Não foi possível gerar o Pix agora. Tente de novo ou pague com cartão." };
+    if (msg.includes("key")) return { erro: "Quem recebe ainda não tem chave Pix no Mercado Pago. Pague com cartão." };
+    // Mostra o motivo do Mercado Pago (curto) para sabermos o que ajustar.
+    const motivo = String(pg?.message ?? pg?.cause?.[0]?.description ?? r.status).slice(0, 90);
+    return { erro: `Não foi possível gerar o Pix agora. Pague com cartão. (MP: ${motivo})` };
   }
   return { mp_id: String(pg.id), codigo, expira: pg.date_of_expiration ?? new Date(Date.now() + o.minutos * 60000).toISOString() };
 }
