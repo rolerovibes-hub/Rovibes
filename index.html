@@ -16,6 +16,21 @@
         if (e) document.documentElement.classList.add("dark");
       } catch (_) {}
     </script>
+    <script>
+      // Se um arquivo do app não carregar (versão nova publicada no meio do caminho), recarrega uma vez sozinho.
+      window.addEventListener("error", function (e) {
+        var t = e && e.target;
+        if (!t || (t.tagName !== "SCRIPT" && t.tagName !== "LINK")) return;
+        try {
+          if (sessionStorage.getItem("rv:recarregou")) return;
+          sessionStorage.setItem("rv:recarregou", "1");
+        } catch (_) {}
+        location.reload();
+      }, true);
+      setTimeout(function () { try { sessionStorage.removeItem("rv:recarregou"); } catch (_) {} }, 15000);
+    </script>
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <title>RoVibes</title>
   </head>
   <body>

@@ -33,3 +33,10 @@ document.addEventListener("visibilitychange", () => {
   document.querySelectorAll("video, audio").forEach((m) => (m as HTMLMediaElement).pause());
   pararPrevia();
 });
+
+// App guardado no aparelho: abre rápido e funciona com internet ruim (também cuida das notificações).
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw-push.js").catch(() => undefined);
+  });
+}
