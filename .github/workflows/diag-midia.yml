@@ -1,0 +1,14 @@
+name: Diagnóstico mídia
+on:
+  push:
+    branches: [diag-midia]
+jobs:
+  testar:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          U=https://midia.rovibes.com.br
+          echo "== saude"; curl -sS -i $U/saude | head -20
+          echo "== preflight"; curl -sS -i -X OPTIONS "$U/m/u/00000000-0000-0000-0000-000000000000/publicacao/teste12345/640.webp" -H "Origin: https://rovibes.vercel.app" -H "Access-Control-Request-Method: PUT" -H "Access-Control-Request-Headers: authorization,content-type" | head -20
+          echo "== put sem login"; curl -sS -i -X PUT "$U/m/u/00000000-0000-0000-0000-000000000000/publicacao/teste12345/640.webp" -H "Origin: https://rovibes.vercel.app" -H "content-type: image/webp" --data-binary "abc" | head -20
+          echo "== put token falso"; curl -sS -i -X PUT "$U/m/u/00000000-0000-0000-0000-000000000000/publicacao/teste12345/640.webp" -H "Origin: https://rovibes.vercel.app" -H "authorization: Bearer a.b.c" -H "content-type: image/webp" --data-binary "abc" | head -20
