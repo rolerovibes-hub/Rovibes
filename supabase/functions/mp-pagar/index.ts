@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
 
     // Pix direto: o app mostra o QR e o copia e cola, sem sair do RoVibes.
     if (meio === "pix") {
-      const { data: eu } = await usuario.auth.getUser();
+      const { data: eu } = await usuario.auth.getUser(autorizacao.replace(/^Bearer /i, ""));
       const pix = await criarPix(conta.token, {
         valor: valorNum,
         descricao: p.descricao,

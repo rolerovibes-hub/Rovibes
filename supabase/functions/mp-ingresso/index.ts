@@ -21,7 +21,7 @@ Deno.serve(async (req) => {
     const total = Number(p.total);
     const comissao = conta.conectado ? Math.round(total * Number(p.comissao_pct)) / 100 : 0;
     if (meio === "pix") {
-      const { data: eu } = await usuario.auth.getUser();
+      const { data: eu } = await usuario.auth.getUser(autorizacao.replace(/^Bearer /i, ""));
       const pix = await criarPix(conta.token, {
         valor: total,
         descricao: p.descricao,

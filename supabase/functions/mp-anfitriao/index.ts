@@ -74,7 +74,7 @@ Deno.serve(async (req) => {
     // Pix direto: o app mostra o QR e o copia e cola.
     if (meio === "pix") {
       const item = (corpo.items as { title: string; unit_price: number }[])[0];
-      const { data: eu } = await usuario.auth.getUser();
+      const { data: eu } = await usuario.auth.getUser(autorizacao.replace(/^Bearer /i, ""));
       const pix = await criarPix(token, {
         valor: Number(item.unit_price),
         descricao: item.title,
