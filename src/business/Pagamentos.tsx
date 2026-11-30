@@ -1,6 +1,7 @@
+import { ConectarMercadoPago } from "@/components/ConectarMercadoPago";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
-import { CreditCard, Percent, RefreshCw, Smartphone, Wallet } from "lucide-react";
+import { Percent, RefreshCw, Smartphone, Wallet } from "lucide-react";
 import { TelaUniversal } from "./TelaUniversal";
 import { reais } from "@/components/Formulario";
 import { useBusiness } from "@/lib/acessos";
@@ -114,16 +115,9 @@ export function Pagamentos() {
           <p className="text-[13px] text-suave">Opcional (0 a 20%). Aparece separado na conta do cliente, e o garçom pode tirar a pedido do cliente.</p>
         </section>
 
-        <section className="cartao space-y-3 p-4">
-          <h2 className="flex items-center gap-2 font-semibold">
-            <CreditCard className="h-4 w-4 text-destaque" />
-            Mercado Pago
-          </h2>
-          <p className="text-sm">Receba pelo App (Pix e cartão) direto na conta do Mercado Pago do seu estabelecimento.</p>
-          <button className="botao w-full" disabled title="Disponível na próxima etapa">
-            Conectar Mercado Pago (em breve)
-          </button>
-          <p className="text-[13px] text-suave">O RoVibes fica com 3% de cada pagamento feito pelo App. Pagamentos no caixa não têm comissão.</p>
+        <section className="space-y-2">
+          {id && <ConectarMercadoPago estab={id} volta={window.location.pathname + window.location.search} taxa={3} />}
+          <p className="px-1 text-[13px] text-suave">O RoVibes fica com 3% de cada pagamento feito pelo App. Pagamentos no caixa não têm comissão.</p>
         </section>
       </div>
 

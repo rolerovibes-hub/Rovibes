@@ -404,7 +404,9 @@ export function EventoPessoaPagina() {
               </div>
             </div>
             {!ev.painel.mp_conectado && Number(ev.painel.arrecadado) > 0 && (
-              <p className="rounded-lg bg-alerta/10 px-3 py-2 text-[12px] text-alerta">Modo de teste: os pagamentos ainda não caem numa conta Mercado Pago sua.</p>
+              <Link to="/recebimentos" className="block rounded-lg bg-alerta/10 px-3 py-2 text-[12px] text-alerta">
+                Modo de teste: conecte seu Mercado Pago para receber de verdade →
+              </Link>
             )}
             {!encerrado && (
               <div className="grid grid-cols-2 gap-2">

@@ -31,6 +31,8 @@ jobs:
           fi
       - name: Publicar mp-pagar
         run: supabase functions deploy mp-pagar --project-ref "$PROJETO" --use-api --yes
+      - name: Publicar mp-conectar (volta da autorização do Mercado Pago, sem login)
+        run: supabase functions deploy mp-conectar --project-ref "$PROJETO" --no-verify-jwt --use-api --yes
       - name: Publicar mp-webhook (recebe avisos do Mercado Pago, sem login)
         run: supabase functions deploy mp-webhook --project-ref "$PROJETO" --no-verify-jwt --use-api --yes
       - name: Publicar mp-ingresso

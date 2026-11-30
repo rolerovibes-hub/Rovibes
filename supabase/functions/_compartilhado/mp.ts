@@ -17,18 +17,49 @@ export const resposta = (corpo: unknown, status = 200) =>
 
 export const admin = () => createClient(URL_SUPABASE, CHAVE_SERVICO, { auth: { persistSession: false } });
 
+/** Renova o token de uma conta conectada quando faltam menos de 15 dias para vencer. */
+async function tokenValido(tabela: "mp_contas" | "mp_contas_pessoas", chave: string, valor: string, c: { access_token: string; refresh_token: string | null; expira_em: string | null }) {
+  if (!c.expira_em || new Date(c.expira_em).getTime() - Date.now() > 15 * 86400000 || !c.refresh_token) {
+    return c.expira_em && new Date(c.expira_em).getTime() < Date.now() ? null : c.access_token;
+  }
+  const id = Deno.env.get("MP_CLIENT_ID");
+  const segredo = Deno.env.get("MP_CLIENT_SECRET");
+  if (!id || !segredo) return c.access_token;
+  const r = await fetch("https://api.mercadopago.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    body: new URLSearchParams({ client_id: id, client_secret: segredo, grant_type: "refresh_token", refresh_token: c.refresh_token }),
+  });
+  const t = await r.json().catch(() => ({}));
+  if (!r.ok || !t.access_token) {
+    console.error("Não renovou o token do Mercado Pago", r.status, JSON.stringify(t));
+    return new Date(c.expira_em).getTime() > Date.now() ? c.access_token : null;
+  }
+  await admin()
+    .from(tabela)
+    .update({ access_token: t.access_token, refresh_token: t.refresh_token ?? c.refresh_token, expira_em: new Date(Date.now() + Number(t.expires_in ?? 15552000) * 1000).toISOString() })
+    .eq(chave, valor);
+  return t.access_token as string;
+}
+
 /** Token do Mercado Pago do estabelecimento (conectado) ou, em modo teste, o da aplicação RoVibes. */
 export async function tokenDoEstab(estab: string): Promise<{ token: string; conectado: boolean } | null> {
-  const { data } = await admin().from("mp_contas").select("access_token").eq("estabelecimento_id", estab).maybeSingle();
-  if (data?.access_token) return { token: data.access_token as string, conectado: true };
+  const { data } = await admin().from("mp_contas").select("access_token, refresh_token, expira_em").eq("estabelecimento_id", estab).maybeSingle();
+  if (data?.access_token) {
+    const token = await tokenValido("mp_contas", "estabelecimento_id", estab, data as never);
+    if (token) return { token, conectado: true };
+  }
   const teste = Deno.env.get("MP_ACCESS_TOKEN_TESTE");
   return teste ? { token: teste, conectado: false } : null;
 }
 
 /** Token do Mercado Pago do anfitrião (conta pessoal conectada) ou, em modo teste, o da aplicação RoVibes. */
 export async function tokenDoAnfitriao(usuario: string): Promise<{ token: string; conectado: boolean } | null> {
-  const { data } = await admin().from("mp_contas_pessoas").select("access_token").eq("usuario_id", usuario).maybeSingle();
-  if (data?.access_token) return { token: data.access_token as string, conectado: true };
+  const { data } = await admin().from("mp_contas_pessoas").select("access_token, refresh_token, expira_em").eq("usuario_id", usuario).maybeSingle();
+  if (data?.access_token) {
+    const token = await tokenValido("mp_contas_pessoas", "usuario_id", usuario, data as never);
+    if (token) return { token, conectado: true };
+  }
   const teste = Deno.env.get("MP_ACCESS_TOKEN_TESTE");
   return teste ? { token: teste, conectado: false } : null;
 }

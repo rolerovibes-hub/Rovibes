@@ -1,3 +1,4 @@
+import { ConectarMercadoPago } from "@/components/ConectarMercadoPago";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import clsx from "clsx";
@@ -312,12 +313,8 @@ export function CriarEventoPessoa() {
                 O pagamento (Pix ou cartão) cai na sua conta Mercado Pago. O RoVibes desconta {String(taxa).replace(".", ",")}% de cada venda.
                 {exemplo && ` Num ingresso de ${reais(numero(exemplo.preco))}, você recebe ${reais(numero(exemplo.preco) * (1 - taxa / 100))}.`}
               </p>
-              {!regras.mp_conectado && (
-                <p className="mt-2 rounded-lg bg-alerta/10 px-3 py-2 text-[13px] text-alerta">
-                  Em teste: a ligação com a sua conta Mercado Pago ainda está sendo ativada pelo RoVibes. Até lá, os pagamentos funcionam só em modo de teste.
-                </p>
-              )}
             </div>
+            <ConectarMercadoPago volta={window.location.pathname + window.location.search} taxa={taxa} compacto={regras.mp_conectado} />
             {!jaAceitou && (
               <div id="campo-termos" className={clsx("cartao p-4", erro.includes("termos") && !aceito && "border-perigo ring-2 ring-perigo/40")}>
                 <h2 className="font-semibold">Termos de venda de ingressos</h2>

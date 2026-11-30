@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { Bell, CalendarDays, ChevronRight, Lock, LogOut, Palette, Sparkles, Volume2, X } from "lucide-react";
+import { Bell, CalendarDays, ChevronRight, Lock, LogOut, Palette, Sparkles, Volume2, Wallet, X } from "lucide-react";
 import { useSessao } from "@/lib/sessao";
 import { mensagemDeErro, supabase } from "@/lib/supabase";
 import { desbloquearPessoa } from "@/lib/pessoas";
@@ -295,6 +295,17 @@ export function Configuracoes({ fechar }: { fechar: () => void }) {
               </span>
             </Link>
           </Gaveta>
+
+          <Linha
+            icone={<Wallet />}
+            cor="bg-[#009EE3]/15 text-[#009EE3]"
+            nome="Recebimentos"
+            estado="Mercado Pago"
+            onClick={() => {
+              fechar();
+              navegar("/recebimentos");
+            }}
+          />
 
           {erro && <p className="px-3 py-2 text-sm text-perigo">{erro}</p>}
 

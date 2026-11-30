@@ -45,6 +45,7 @@ const EventoPessoaPagina = lazy(() => import("./app/EventoPessoaPagina").then((m
 const Carteira = lazy(() => import("./app/Carteira").then((m) => ({ default: m.Carteira })));
 const MesaPagina = lazy(() => import("./app/MesaPagina").then((m) => ({ default: m.MesaPagina })));
 const ComandaPagina = lazy(() => import("./app/ComandaPagina").then((m) => ({ default: m.ComandaPagina })));
+const Recebimentos = lazy(() => import("./app/Recebimentos").then((m) => ({ default: m.Recebimentos })));
 const Retirada = lazy(() => import("./app/Retirada").then((m) => ({ default: m.Retirada })));
 
 const carregar = (tela: ReactNode) => <Suspense fallback={<Carregando />}>{tela}</Suspense>;
@@ -82,6 +83,7 @@ export default function App() {
         <Route path="feed" element={<Navigate to="/" replace />} />
         <Route path="notificacoes" element={<Notificacoes />} />
         <Route path="retirada" element={carregar(<Retirada />)} />
+        <Route path="recebimentos" element={carregar(<Recebimentos />)} />
         <Route path="chats" element={<Chats />} />
         <Route path="chat/:id" element={<ConversaPagina />} />
         <Route path="ao-vivo/:estab" element={carregar(<AoVivoPagina />)} />
