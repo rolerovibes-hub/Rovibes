@@ -7,11 +7,14 @@ export function Avatar({
   tamanho = "md",
   foto,
   ampliar = false,
+  quadrado = false,
 }: {
   nome: string;
   tamanho?: "sm" | "md" | "lg" | "xl" | "story";
   foto?: string | null;
   ampliar?: boolean;
+  /** Quadrado com cantos arredondados (mesmo formato da foto do Perfil). */
+  quadrado?: boolean;
 }) {
   const iniciais = nome
     .split(" ")
@@ -26,8 +29,17 @@ export function Avatar({
     tamanho === "xl" && "h-24 w-24 text-2xl",
     tamanho === "story" && "h-[58px] w-[58px] text-lg",
   );
+  const canto = !quadrado
+    ? "rounded-full"
+    : tamanho === "sm"
+      ? "rounded-[10px]"
+      : tamanho === "md"
+        ? "rounded-xl"
+        : tamanho === "xl"
+          ? "rounded-[26px]"
+          : "rounded-[18px]";
   if (foto) {
-    const img = <img loading="lazy" src={foto} alt="" className={clsx("shrink-0 rounded-full object-cover", medida)} />;
+    const img = <img loading="lazy" src={foto} alt="" className={clsx("shrink-0 object-cover", canto, medida)} />;
     return ampliar ? (
       <Ampliavel src={foto} nome={nome}>
         {img}
@@ -40,7 +52,8 @@ export function Avatar({
     <span
       aria-hidden="true"
       className={clsx(
-        "inline-flex shrink-0 items-center justify-center rounded-full bg-destaque-suave font-semibold text-destaque",
+        "inline-flex shrink-0 items-center justify-center bg-destaque-suave font-semibold text-destaque",
+        canto,
         medida,
       )}
     >

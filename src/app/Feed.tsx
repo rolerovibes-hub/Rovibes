@@ -360,7 +360,7 @@ export function Feed() {
                   <div className="flex items-center gap-2.5 px-3 pb-2 pt-3">
                     <Link to={linkAutor} className="flex min-w-0 flex-1 items-center gap-2.5">
                       {ehPessoa ? (
-                        <Avatar nome={p.pessoa!.nome} foto={p.pessoa!.foto_url} tamanho="lg" />
+                        <Avatar nome={p.pessoa!.nome} foto={p.pessoa!.foto_url} tamanho="lg" quadrado />
                       ) : p.estabelecimento.logo_url ? (
                         <img loading="lazy" src={p.estabelecimento.logo_url} alt="" className="h-11 w-11 shrink-0 rounded-xl object-cover" />
                       ) : (

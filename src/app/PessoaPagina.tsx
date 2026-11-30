@@ -22,7 +22,7 @@ import {
   textoSeguir,
 } from "@/lib/pessoas";
 import { buscarStoriesPessoas, GrupoStories } from "./conteudo";
-import { AnelStory, VisorStories } from "./VisorStories";
+import { VisorStories } from "./VisorStories";
 
 function Topo({ titulo }: { titulo: string }) {
   const navegar = useNavigate();
@@ -159,15 +159,22 @@ export function PessoaPagina() {
 
       <section className="px-4 pt-3">
         <div className="flex items-center gap-5">
-          {temStory ? (
-            <button onClick={() => setVisor(true)} aria-label="Ver story">
-              <AnelStory visto={stories[0].vistos}>
-                <Avatar nome={p.nome} foto={p.foto_url} tamanho="xl" />
-              </AnelStory>
-            </button>
-          ) : (
-            <Avatar nome={p.nome} foto={p.foto_url} tamanho="xl" ampliar />
-          )}
+          <div
+            className={clsx(
+              "shrink-0 rounded-[30px] p-[3px]",
+              temStory && !stories[0].vistos ? "bg-gradient-to-br from-marca via-fuchsia-400 to-marca" : "bg-gradient-to-br from-marca via-violet-400 to-marca",
+            )}
+          >
+            <span className="flex rounded-[27px] bg-fundo p-[3px]">
+              {temStory ? (
+                <button onClick={() => setVisor(true)} aria-label="Ver story" className="block">
+                  <Avatar nome={p.nome} foto={p.foto_url} tamanho="xl" quadrado />
+                </button>
+              ) : (
+                <Avatar nome={p.nome} foto={p.foto_url} tamanho="xl" quadrado ampliar />
+              )}
+            </span>
+          </div>
           <Contadores pessoa={p} />
         </div>
         <h2 className="mt-3 flex items-center gap-1.5 font-semibold">
