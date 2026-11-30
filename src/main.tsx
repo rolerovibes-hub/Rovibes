@@ -11,16 +11,19 @@ import "./index.css";
 import { TemaProvider } from "./lib/tema";
 import { SessaoProvider } from "./lib/sessao";
 import App from "./App";
+import { ErroGeral } from "./components/ErroGeral";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <TemaProvider>
-      <SessaoProvider>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
-      </SessaoProvider>
-    </TemaProvider>
+    <ErroGeral>
+      <TemaProvider>
+        <SessaoProvider>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </SessaoProvider>
+      </TemaProvider>
+    </ErroGeral>
   </React.StrictMode>,
 );
 

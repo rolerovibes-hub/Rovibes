@@ -73,12 +73,20 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!bancoConfigurado) return;
     let ativo = true;
-    supabase.auth.getSession().then(async ({ data }) => {
-      if (!ativo) return;
-      setSessao(data.session);
-      await carregarDados(data.session);
-      if (ativo) setCarregando(false);
-    });
+    // A abertura nunca fica presa: se a internet ou o banco demorarem, o app abre e os dados chegam depois.
+    const limite = window.setTimeout(() => ativo && setCarregando(false), 8000);
+    supabase.auth
+      .getSession()
+      .then(async ({ data }) => {
+        if (!ativo) return;
+        setSessao(data.session);
+        await Promise.race([carregarDados(data.session), new Promise((ok) => window.setTimeout(ok, 6000))]);
+      })
+      .catch((e) => console.warn("[sessão] falha ao abrir", e))
+      .finally(() => {
+        window.clearTimeout(limite);
+        if (ativo) setCarregando(false);
+      });
     const { data } = supabase.auth.onAuthStateChange((_evento, s) => {
       setSessao(s);
       // fora do callback, como o Supabase recomenda
