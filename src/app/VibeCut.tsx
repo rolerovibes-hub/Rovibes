@@ -394,8 +394,8 @@ export function Video({
       {/* Ações na lateral direita */}
       <div className={clsx("absolute bottom-24 right-2 z-10 flex flex-col items-center gap-4", sombra)}>
         <Link to={perfil} className="relative" aria-label={`Perfil de ${c.autor.nome}`}>
-          <span className="block rounded-full ring-2 ring-white">
-            <Avatar nome={c.autor.nome} foto={c.autor.foto_url} />
+          <span className="flex rounded-xl ring-2 ring-white">
+            <Avatar nome={c.autor.nome} foto={c.autor.foto_url} quadrado />
           </span>
         </Link>
         <span className="flex flex-col items-center">
