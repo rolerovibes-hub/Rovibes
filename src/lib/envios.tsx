@@ -181,7 +181,13 @@ export function EnviosProvider({ children }: { children: ReactNode }) {
       window.dispatchEvent(new CustomEvent("rovibes:publicou", { detail: e.pedido.destino }));
       window.setTimeout(() => setEnvios((l) => l.filter((x) => x.id !== id || x.estado !== "publicado")), 4000);
     } catch (err) {
-      const erro = err instanceof Error ? err.message : "Não foi possível publicar.";
+      const bruto = err as { message?: string; code?: string; status?: number } | null;
+      const erro =
+        err instanceof Error
+          ? err.message
+          : bruto?.message
+            ? `Não foi possível publicar: ${bruto.message}${bruto.code ? ` (${bruto.code})` : ""}`
+            : "Não foi possível publicar.";
       mudar(id, { estado: "erro", erro });
       // Continua guardado como rascunho para tentar de novo depois.
       if (e.usuario && e.base && e.postId) void guardarEnvio({ ...paraGuardar(e, "rascunho"), erro });
