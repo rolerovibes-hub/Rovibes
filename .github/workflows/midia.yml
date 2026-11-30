@@ -65,7 +65,7 @@ jobs:
         run: |
           set -o pipefail
           npx --yes wrangler@3 deploy --var "SUPABASE_URL:$VITE_SUPABASE_URL" --var "SUPABASE_ANON_KEY:$VITE_SUPABASE_ANON_KEY" | tee saida.txt
-          URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' saida.txt | head -1)
+          URL=https://midia.rovibes.com.br
           echo "url=$URL" >> "$GITHUB_OUTPUT"
 
       - name: Teste
@@ -73,7 +73,8 @@ jobs:
         run: |
           URL="${{ steps.publicar.outputs.url }}"
           [ -n "$URL" ] || { echo "Publicado (sem endereço workers.dev na saída)."; exit 0; }
-          sleep 5
+          # O certificado do domínio pode levar alguns minutos na primeira vez.
+          for t in $(seq 1 18); do curl -fsS "$URL/saude" && break; sleep 10; done
           curl -fsS "$URL/saude"
           echo
           echo "::notice::Serviço de mídia no ar: $URL"
