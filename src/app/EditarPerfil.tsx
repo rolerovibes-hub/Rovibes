@@ -4,7 +4,8 @@ import { Avatar } from "@/components/Avatar";
 import { reduzirImagem } from "@/lib/imagens";
 import { limparUsuario } from "@/lib/pessoas";
 import { useSessao } from "@/lib/sessao";
-import { CACHE_ANO, mensagemDeErro, supabase } from "@/lib/supabase";
+import { mensagemDeErro, supabase } from "@/lib/supabase";
+import { enviarPublico } from "@/lib/midias";
 
 /** Editar o próprio perfil: foto, nome, @usuário e bio. (Privacidade e bloqueados ficam em Configurações.) */
 export function EditarPerfil({ fechar }: { fechar: () => void }) {
@@ -27,9 +28,7 @@ export function EditarPerfil({ fechar }: { fechar: () => void }) {
     try {
       const blob = await reduzirImagem(arquivo, 512);
       const caminho = `${eu}/foto-${crypto.randomUUID()}.jpg`;
-      const { error } = await supabase.storage.from("avatares").upload(caminho, blob, { cacheControl: CACHE_ANO, contentType: "image/jpeg" });
-      if (error) throw error;
-      const url = supabase.storage.from("avatares").getPublicUrl(caminho).data.publicUrl;
+      const url = await enviarPublico("avatares", caminho, blob, "image/jpeg");
       const antiga = perfil?.foto_url?.split("/avatares/")[1];
       const { error: e2 } = await supabase.from("perfis").update({ foto_url: url }).eq("id", eu);
       if (e2) throw e2;

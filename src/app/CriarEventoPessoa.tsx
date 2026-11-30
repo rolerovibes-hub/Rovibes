@@ -10,7 +10,7 @@ import { mensagemDeErro, supabase } from "@/lib/supabase";
 import { reduzirImagem } from "@/lib/imagens";
 import { buscarEventoPessoa, buscarRegras, RegrasEventos, salvarEventoPessoa, TIPOS_EVENTO, TipoEventoPessoa, VisibilidadeEvento, VISIBILIDADES_EVENTO } from "@/lib/eventosPessoa";
 import { pedirLocalizacao } from "./dados";
-import { CACHE_ANO } from "@/lib/supabase";
+import { enviarPublico } from "@/lib/midias";
 
 interface CotaForm {
   id?: string;
@@ -108,9 +108,7 @@ export function CriarEventoPessoa() {
     try {
       const blob = await reduzirImagem(f, 1600);
       const caminho = `${eu}/evento-${crypto.randomUUID()}.jpg`;
-      const { error } = await supabase.storage.from("avatares").upload(caminho, blob, { cacheControl: CACHE_ANO, contentType: "image/jpeg" });
-      if (error) throw error;
-      setCapa(supabase.storage.from("avatares").getPublicUrl(caminho).data.publicUrl);
+      setCapa(await enviarPublico("avatares", caminho, blob, "image/jpeg"));
     } catch (e) {
       setErro(mensagemDeErro(e));
     }

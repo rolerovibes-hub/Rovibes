@@ -48,7 +48,7 @@ function finalidadeDe(balde: string, caminho: string) {
   return "avatar";
 }
 
-const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/webp": "webp", "image/png": "png", "video/mp4": "mp4", "video/webm": "webm", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/ogg": "ogg" };
+const EXT: Record<string, string> = { "audio/x-m4a": "m4a", "image/jpeg": "jpg", "image/webp": "webp", "image/png": "png", "video/mp4": "mp4", "video/webm": "webm", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/ogg": "ogg" };
 
 async function sessao() {
   const { data } = await supabase.auth.getSession();
@@ -135,14 +135,12 @@ export async function enviarParaR2(balde: string, caminho: string, arquivo: Blob
     const v = await versoesDaFoto(arquivo);
     dims = { largura: v.largura, altura: v.altura };
     const ext = EXT[tipo] ?? "jpg";
-    const todos = [...v.lista, { nome: `original.${ext}`, blob: arquivo, tipo }];
-    const total = todos.reduce((s, x) => s + x.blob.size, 0);
-    let feito = 0;
-    for (const x of todos) {
-      await enviar(`${base}/${x.nome}`, x.blob, x.tipo, token, (p) => aoProgresso?.((feito + p * x.blob.size) / total));
-      feito += x.blob.size;
-      variantes[x.nome.split(".")[0]] = x.nome;
-    }
+    // A versão principal (1280) primeiro: a publicação já pode sair. As outras seguem por trás, ao mesmo tempo.
+    const principalV = v.lista[v.lista.length - 1];
+    await enviar(`${base}/${principalV.nome}`, principalV.blob, principalV.tipo, token, aoProgresso);
+    const resto = [...v.lista.slice(0, -1), { nome: `original.${ext}`, blob: arquivo, tipo }];
+    for (const x of [principalV, ...resto]) variantes[x.nome.split(".")[0]] = x.nome;
+    void Promise.allSettled(resto.map((x) => enviar(`${base}/${x.nome}`, x.blob, x.tipo, token)));
     principal = `${base}/${v.lista[v.lista.length - 1].nome}`;
   } else {
     const nome = `${tipo.startsWith("video/") ? "video" : tipo.startsWith("audio/") ? "audio" : "arquivo"}.${EXT[tipo.split(";")[0]] ?? "bin"}`;
@@ -169,4 +167,21 @@ export async function enviarParaR2(balde: string, caminho: string, arquivo: Blob
     .then(() => undefined);
 
   return `${MIDIA_URL}/m/${principal}`;
+}
+
+/**
+ * Envio de arquivo público (fotos de perfil, gostos, músicas, biblioteca, capas):
+ * vai para o serviço de mídia; se ele falhar, segue pelo Supabase como antes. Devolve o endereço público.
+ */
+export async function enviarPublico(balde: string, caminho: string, arquivo: Blob, tipo: string, estab?: string | null): Promise<string> {
+  if (usaR2()) {
+    try {
+      return await enviarParaR2(balde, caminho, arquivo, tipo, undefined, estab);
+    } catch (e) {
+      console.warn("[mídia] serviço indisponível, enviando pelo Supabase", e);
+    }
+  }
+  const { error } = await supabase.storage.from(balde).upload(caminho, arquivo, { cacheControl: "31536000", contentType: tipo });
+  if (error) throw error;
+  return supabase.storage.from(balde).getPublicUrl(caminho).data.publicUrl;
 }

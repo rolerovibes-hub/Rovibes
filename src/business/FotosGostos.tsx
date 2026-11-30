@@ -4,7 +4,7 @@ import { Aviso, Secao } from "@/components/Formulario";
 import { mensagemDeErro, supabase } from "@/lib/supabase";
 import { reduzirImagem } from "@/lib/imagens";
 import { NOME_TIPO_GOSTO, ORDEM_TIPOS, TipoGosto } from "@/lib/gostos";
-import { CACHE_ANO } from "@/lib/supabase";
+import { enviarPublico } from "@/lib/midias";
 
 interface LinhaGosto {
   id: number;
@@ -42,9 +42,7 @@ export function FotosGostos() {
     try {
       const blob = await reduzirImagem(arquivo, 900);
       const caminho = `${g.id}-${Date.now()}.jpg`;
-      const { error: e1 } = await supabase.storage.from("gostos").upload(caminho, blob, { cacheControl: CACHE_ANO, contentType: "image/jpeg" });
-      if (e1) throw e1;
-      const url = supabase.storage.from("gostos").getPublicUrl(caminho).data.publicUrl;
+      const url = await enviarPublico("gostos", caminho, blob, "image/jpeg");
       const { error: e2 } = await supabase.rpc("salvar_imagem_gosto", { p_gosto: g.id, p_url: url });
       if (e2) throw e2;
       await carregar();
