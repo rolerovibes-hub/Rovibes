@@ -1,9 +1,9 @@
-[["Cervejas","heineken long neck"],["Cervejas","brahma duplo malte lata"],["Cervejas","skol lata"],["Cervejas","budweiser"],["Cervejas","stella artois"],["Cervejas","corona extra"],["Cervejas","amstel"],["Cervejas","spaten"],["Cervejas","eisenbahn"],["Cervejas","heineken zero"],
-["Refrigerantes","coca-cola lata"],["Refrigerantes","coca-cola zero"],["Refrigerantes","guarana antarctica"],["Refrigerantes","fanta laranja"],["Refrigerantes","sprite"],["Refrigerantes","schweppes tonica"],
-["Águas","agua mineral crystal"],["Águas","agua mineral com gas"],["Águas","agua de coco"],
-["Sucos","del valle"],["Sucos","suco de uva integral"],["Sucos","h2oh"],
-["Energéticos","red bull"],["Energéticos","monster energy"],
-["Destilados","smirnoff vodka"],["Destilados","absolut vodka"],["Destilados","jack daniels"],["Destilados","johnnie walker red label"],["Destilados","tanqueray gin"],["Destilados","cachaca 51"],["Destilados","ypioca"],["Destilados","jose cuervo"],["Destilados","jagermeister"],
-["Vinhos","casillero del diablo"],["Vinhos","vinho tinto"],["Vinhos","espumante"],
-["Petiscos","amendoim japones"],["Petiscos","ruffles"],["Petiscos","doritos"],["Petiscos","pringles"],["Petiscos","torcida"],
-["Doces","bis chocolate"],["Doces","kit kat"],["Doces","trident"]]
+[["Cervejas","heineken","long|330|355"],["Cervejas","brahma","lata|350"],["Cervejas","skol","lata|350"],["Cervejas","budweiser",""],["Cervejas","stella-artois",""],["Cervejas","corona",""],["Cervejas","amstel",""],["Cervejas","spaten",""],["Cervejas","eisenbahn",""],["Cervejas","original",""],
+["Refrigerantes","coca-cola","lata|350"],["Refrigerantes","guarana-antarctica",""],["Refrigerantes","fanta","laranja"],["Refrigerantes","sprite",""],["Refrigerantes","schweppes","t[oô]nica"],["Refrigerantes","pepsi",""],
+["Águas","crystal","[áa]gua"],["Águas","minalba",""],["Águas","bonafont",""],["Águas","kero-coco",""],
+["Sucos","del-valle",""],["Sucos","aurora","uva"],["Sucos","h2oh",""],["Sucos","natural-one",""],
+["Energéticos","red-bull",""],["Energéticos","monster",""],
+["Destilados","smirnoff",""],["Destilados","absolut",""],["Destilados","jack-daniel-s",""],["Destilados","johnnie-walker",""],["Destilados","tanqueray",""],["Destilados","51",""],["Destilados","ypioca",""],["Destilados","jose-cuervo",""],["Destilados","jagermeister",""],["Destilados","bacardi",""],
+["Vinhos","casillero-del-diablo",""],["Vinhos","chandon",""],["Vinhos","salton",""],
+["Petiscos","dori","amendoim"],["Petiscos","ruffles",""],["Petiscos","doritos",""],["Petiscos","pringles",""],["Petiscos","torcida",""],["Petiscos","elma-chips",""],
+["Doces","lacta","bis"],["Doces","kit-kat",""],["Doces","trident",""],["Doces","halls",""]]
