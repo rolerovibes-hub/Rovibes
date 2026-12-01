@@ -12,7 +12,7 @@ import sharp from "sharp";
 
 const MODO = (process.argv[2] || "testar").trim();
 const { SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF, VITE_SUPABASE_URL, CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID } = process.env;
-const SUPA = VITE_SUPABASE_URL.replace(/\/$/, "");
+const SUPA = (VITE_SUPABASE_URL || `https://${SUPABASE_PROJECT_REF}.supabase.co`).replace(/\/$/, "");
 const MIDIA = "https://midia.rovibes.com.br";
 const BALDE_R2 = "rovibes-midia";
 const TAMANHOS = [160, 320, 640, 960, 1280];
