@@ -11,7 +11,11 @@ import { useAcessoRapido } from "./estadoAcesso";
 import { Carregando } from "@/components/Carregando";
 import { agruparCardapio, ItemCardapio } from "./dados";
 import { LugarNaoEncontrado, useLugar } from "./LugarPagina";
-import { buscarPromocoes, Promocao } from "./carteira";
+import { buscarCarteira, buscarPromocoes, Cupom, Promocao } from "./carteira";
+import { carrinhoParaBanco } from "@/components/MontarPedido";
+import { FluxoPagamento, MeioPagamento } from "@/components/Pagamento";
+import { useSessao } from "@/lib/sessao";
+import { pagarPedido } from "@/lib/salao";
 
 interface Opcao {
   id: string;
@@ -29,7 +33,7 @@ interface GrupoOpcoes {
 }
 type Carrinho = Record<string, LinhaGuardada>;
 /** Item como aparece no App: preço que vale agora, preço de antes (riscado) e selo da promoção. */
-type ItemVenda = ItemCardapio & { antes?: number | null; selo?: string | null };
+type ItemVenda = ItemCardapio & { antes?: number | null; selo?: string | null; leve?: number | null; pague?: number | null };
 interface PromoCardapio {
   id: string;
   modalidade: "preco" | "combo" | "leve_pague" | "cupom";
@@ -87,7 +91,10 @@ export function CardapioPagina() {
   const [abrindo, setAbrindo] = useState(false);
   const [erro, setErro] = useState("");
   const [carrinho, setCarrinho] = useState<Carrinho>({});
-  const [revisando, setRevisando] = useState(false);
+  const [checkout, setCheckout] = useState(false);
+  const [ultimo, setUltimo] = useState<string | null>(null);
+  const [fluxo, setFluxo] = useState<{ pedido: string; comanda: string; valor: number; meio: MeioPagamento } | null>(null);
+  const { sessao } = useSessao();
   const [buscando, setBuscando] = useState(false);
   const [termo, setTermo] = useState("");
   const [promocoes, setPromocoes] = useState<Promocao[]>([]);
@@ -126,7 +133,7 @@ export function CardapioPagina() {
           const soma = c.itens.reduce((t, x) => t + (porBase.get(x.item_id)?.preco ?? 0) * x.quantidade, 0);
           return { ...i, antes: soma > (i.preco ?? 0) ? soma : null, selo: c.selo || "Combo" };
         }
-        if (l) return { ...i, selo: `Leve ${l.leve}, pague ${l.pague}` };
+        if (l) return { ...i, selo: `Leve ${l.leve}, pague ${l.pague}`, leve: l.leve, pague: l.pague };
         return i;
       });
   }, [dados, promoCard]);
@@ -146,20 +153,63 @@ export function CardapioPagina() {
     const { data, error } = await supabase.rpc(rpc, args);
     setAbrindo(false);
     if (error) return setErro(mensagemDeErro(error));
+    if (rpc === "entrar_na_mesa_id") {
+      setModelo((m) => (m ? { ...m, minha_comanda: data as string } : m));
+      setEscolhendoMesa(false);
+      return setCheckout(true);
+    }
     guardarCarrinho(id, carrinho);
     navegar(`/comanda/${data as string}?pedir=1`);
   };
 
-  const finalizar = () => {
-    setRevisando(false);
-    if (modelo?.minha_comanda) {
-      guardarCarrinho(id, carrinho);
-      return navegar(`/comanda/${modelo.minha_comanda}?pedir=1`);
+  // Checkout: garante a comanda (balcão ou a que já existe), faz o pedido e já abre o pagamento escolhido.
+  const pagar = async (meio: MeioPagamento, cupom: string, valor: number) => {
+    setErro("");
+    let comanda = modelo?.minha_comanda ?? null;
+    if (!comanda) {
+      if (modelo && noBalcao(modelo)) {
+        setAbrindo(true);
+        const r = await supabase.rpc("abrir_pedido_balcao", { p_estab: id });
+        if (r.error) {
+          setAbrindo(false);
+          return setErro(mensagemDeErro(r.error));
+        }
+        comanda = r.data as string;
+        setModelo((m) => (m ? { ...m, minha_comanda: comanda } : m));
+      } else {
+        setCheckout(false);
+        guardarCarrinho(id, carrinho);
+        if (modelo && !modelo.exige_qr) return setEscolhendoMesa(true);
+        return setLendo(true);
+      }
     }
-    if (modelo && noBalcao(modelo)) return void abrirComanda("abrir_pedido_balcao", { p_estab: id });
-    if (modelo && !modelo.exige_qr) return setEscolhendoMesa(true);
-    guardarCarrinho(id, carrinho);
-    setLendo(true);
+    setAbrindo(true);
+    const { data: pedido, error } = await supabase.rpc("fazer_pedido", {
+      p_comanda: comanda,
+      p_itens: carrinhoParaBanco(carrinho),
+      p_observacao: null,
+      p_cupom: cupom || null,
+      p_modalidade: null,
+    });
+    if (error) {
+      setAbrindo(false);
+      return setErro(mensagemDeErro(error));
+    }
+    setCarrinho({});
+    guardarCarrinho(id, {});
+    const prepago = !!modelo && (noBalcao(modelo) || modelo.pagamento === "prepago" || !modelo.tem_mesas);
+    if (!prepago) {
+      setAbrindo(false);
+      return navegar(`/comanda/${comanda}`);
+    }
+    if (valor <= 0) {
+      await pagarPedido(pedido as string).catch((e) => setErro(mensagemDeErro(e)));
+      setAbrindo(false);
+      return navegar(`/comanda/${comanda}`);
+    }
+    setAbrindo(false);
+    setCheckout(false);
+    setFluxo({ pedido: pedido as string, comanda, valor, meio });
   };
 
   const mudarLinha = useCallback(
@@ -177,7 +227,15 @@ export function CardapioPagina() {
   const qtdDoItem = (item: string) => Object.entries(carrinho).reduce((s, [k, l]) => s + ((l.item_id ?? k) === item ? l.quantidade : 0), 0);
   const temOpcoes = (item: string) => (opcoes.get(item)?.length ?? 0) > 0;
   // "+" rápido: item sem opções entra direto; com opções, abre o detalhe para escolher.
-  const adicionarRapido = (i: ItemVenda) => (temOpcoes(i.id) ? setAberto(i) : mudarLinha(i.id, 1));
+  const adicionarRapido = (i: ItemVenda) => {
+    if (temOpcoes(i.id) || (i.leve && qtdDoItem(i.id) === 0)) return setAberto(i);
+    const novo = qtdDoItem(i.id) === 0;
+    mudarLinha(i.id, 1);
+    if (novo) {
+      setUltimo(i.id);
+      setCheckout(true);
+    }
+  };
 
   if (!dados) return <Carregando />;
   if (!dados.lugar) return <LugarNaoEncontrado />;
@@ -314,7 +372,9 @@ export function CardapioPagina() {
           adicionar={(qtd, ops, obs, extra, rotulo) => {
             const chave = chaveLinha(aberto.id, ops, obs);
             mudarLinha(chave, qtd, { observacao: obs.trim(), item_id: aberto.id, opcoes: ops, extra, rotulo });
+            setUltimo(aberto.id);
             setAberto(null);
+            setCheckout(true);
           }}
           adicionarJunto={(i) => (temOpcoes(i.id) ? setAberto(i) : mudarLinha(i.id, 1))}
           qtdJunto={qtdDoItem}
@@ -325,7 +385,7 @@ export function CardapioPagina() {
       {podePedir && qtdTotal > 0 && (
         <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl px-3 pb-3">
           {erro && <p className="mb-2 rounded-lg bg-perigo/10 px-3 py-2 text-sm text-perigo">{erro}</p>}
-          <button className="flex h-[54px] w-full items-center gap-3 rounded-2xl bg-marca px-3.5 text-marca-texto shadow-[0_10px_30px_rgb(124_58_237/0.35)]" disabled={abrindo} onClick={() => setRevisando(true)}>
+          <button className="flex h-[54px] w-full items-center gap-3 rounded-2xl bg-marca px-3.5 text-marca-texto shadow-[0_10px_30px_rgb(124_58_237/0.35)]" disabled={abrindo} onClick={() => setCheckout(true)}>
             <span className="flex h-7 min-w-7 items-center justify-center rounded-[9px] bg-white/15 px-1.5 text-[13px] font-extrabold">{qtdTotal}</span>
             <span className="flex-1 text-left text-[15px] font-semibold">{abrindo ? "Abrindo..." : "Ver pedido"}</span>
             <span className="text-[15px] font-bold">{reais(valorTotal)}</span>
@@ -334,50 +394,43 @@ export function CardapioPagina() {
         </div>
       )}
 
-      {revisando && (
-        <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 sm:items-center" role="dialog" aria-modal="true" aria-label="Seu pedido" onClick={() => setRevisando(false)}>
-          <div className="folha max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-superficie p-4 pb-[max(16px,env(safe-area-inset-bottom))] sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-lg font-bold">Seu pedido</h2>
-              <button onClick={() => setRevisando(false)} className="-mr-2 rounded-full p-2 hover:bg-elevado" aria-label="Fechar">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <ul className="divide-y divide-borda">
-              {linhas.map(([k, l]) => {
-                const i = porId.get(l.item_id ?? k);
-                if (!i) return null;
-                return (
-                  <li key={k} className="flex items-center gap-3 py-2.5">
-                    <Foto url={i.foto_url} className="h-11 w-11 rounded-lg" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{i.nome}</span>
-                      {(l.rotulo || l.observacao) && <span className="block truncate text-[12px] text-suave">{[l.rotulo, l.observacao].filter(Boolean).join(" · ")}</span>}
-                      <span className="codigo block text-[13px] text-suave">{reais(((i.preco ?? 0) + (l.extra ?? 0)) * l.quantidade)}</span>
-                    </span>
-                    <Passo n={l.quantidade} menos={() => mudarLinha(k, -1)} mais={() => mudarLinha(k, 1)} />
-                  </li>
-                );
-              })}
-            </ul>
-            <p className="mt-2 flex justify-between border-t border-borda pt-3 font-semibold">
-              <span>Total</span>
-              <span className="codigo">{reais(valorTotal)}</span>
-            </p>
-            <p className="mt-2 text-[12px] text-suave">
-              {modelo?.minha_comanda
-                ? "Vai para a sua comanda; você confirma (e escolhe cupom) na próxima tela."
-                : modelo && noBalcao(modelo)
-                  ? "Próximo passo: confirmar e pagar (Pix ou cartão). Você retira no balcão."
-                  : !modelo || modelo.exige_qr
-                    ? "Próximo passo: ler o QR code da mesa. Seu pedido fica guardado."
-                    : "Próximo passo: escolher a sua mesa."}
-            </p>
-            <button className="botao-principal mt-3 h-12 w-full rounded-2xl text-[15px]" disabled={qtdTotal === 0 || abrindo} onClick={finalizar}>
-              {modelo?.minha_comanda ? "Continuar na comanda" : modelo && noBalcao(modelo) ? "Continuar para o pagamento" : !modelo || modelo.exige_qr ? "Ler o QR da mesa" : "Escolher a mesa"}
-            </button>
-          </div>
-        </div>
+      {checkout && qtdTotal > 0 && modelo && (
+        <Checkout
+          lugar={dados.lugar.nome}
+          contexto={contexto}
+          carrinho={carrinho}
+          porId={porId}
+          leves={promoCard.ativas.filter((p) => p.modalidade === "leve_pague")}
+          ultimo={ultimo}
+          reserva={[...destaques, ...ranking.map((r) => r.item!)]}
+          usuario={sessao?.user.id ?? null}
+          estab={id}
+          prepago={noBalcao(modelo) || modelo.pagamento === "prepago" || !modelo.tem_mesas}
+          botaoSemComanda={modelo.minha_comanda || noBalcao(modelo) ? null : modelo.exige_qr ? "Ler o QR da mesa" : "Escolher a mesa"}
+          ocupado={abrindo}
+          erro={erro}
+          mudarLinha={mudarLinha}
+          adicionar={adicionarRapido}
+          temOpcoes={temOpcoes}
+          fechar={() => {
+            setErro("");
+            setCheckout(false);
+          }}
+          pagar={(meio, cupom, valor) => void pagar(meio, cupom, valor)}
+        />
+      )}
+
+      {fluxo && (
+        <FluxoPagamento
+          direto={fluxo.meio}
+          valor={fluxo.valor}
+          titulo={dados.lugar.nome}
+          subtitulo="retirada no balcão"
+          iniciar={(m) => pagarPedido(fluxo.pedido, m)}
+          conferir={(r) => ({ pagamento: (r as { pagamento?: string }).pagamento ?? "" })}
+          aoAprovar={() => navegar(`/comanda/${fluxo.comanda}`)}
+          fechar={() => navegar(`/comanda/${fluxo.comanda}`)}
+        />
       )}
 
       {podePedir && qtdTotal === 0 && modelo && !modelo.minha_comanda && !noBalcao(modelo) && modelo.exige_qr && (
@@ -656,6 +709,23 @@ function LinhaProduto({
         <b className="text-[14.5px] font-semibold">{item.nome}</b>
         {esg && <span className="ml-1.5 rounded-md border border-borda px-1.5 py-0.5 align-[2px] text-[10.5px] font-bold text-suave">ESGOTADO</span>}
         {item.descricao && <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-suave">{item.descricao}</p>}
+        {item.leve && item.pague && item.preco != null ? (
+          <>
+            <span className="mt-1.5 flex items-center gap-2">
+              <span className="text-[14px] font-bold">
+                {item.leve} por {reais(item.pague * item.preco)}
+              </span>
+              <span className="text-[12px] text-suave line-through">{reais(item.leve * item.preco)}</span>
+            </span>
+            <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-suave">
+              ou {reais(item.preco)} a unidade
+              <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/15 px-1.5 py-0.5 text-[11px] font-bold text-rose-400">
+                <Tag className="h-3 w-3" />
+                {item.selo}
+              </span>
+            </span>
+          </>
+        ) : (
         <span className="mt-1.5 flex items-center gap-2">
           <span className="text-[14px] font-bold">{item.preco != null ? reais(item.preco) : "Consulte"}</span>
           {item.antes != null && <span className="text-[12px] text-suave line-through">{reais(item.antes)}</span>}
@@ -672,6 +742,7 @@ function LinhaProduto({
             </span>
           )}
         </span>
+        )}
       </button>
       <div className="relative shrink-0">
         <button onClick={abrir} aria-label={item.nome}>
@@ -723,7 +794,8 @@ function Banners({
       const quando = p.hora_inicio && p.hora_fim ? ` · ${horaCurta(p.hora_inicio)} às ${horaCurta(p.hora_fim)}` : "";
       const unico = p.modalidade === "preco" && p.itens.length === 1 && p.itens[0].preco != null ? Number(p.itens[0].preco) : null;
       const preco = p.modalidade === "combo" && p.preco_combo != null ? Number(p.preco_combo) : unico;
-      return { id: p.id, rotulo: `${p.selo || tipo}${quando}`, titulo: preco != null ? `${p.titulo} por ${reais(preco)}` : p.titulo, foto: p.foto_url ?? item?.foto_url ?? null, botao: "Pedir agora", acao: () => item && abrir(item), ativo: !!item };
+      const pacote = p.modalidade === "leve_pague" && p.itens.length === 1 && item?.preco != null && p.leve && p.pague ? `${p.leve} ${item.nome} por ${reais(p.pague * item.preco)}` : null;
+      return { id: p.id, rotulo: `${p.selo || tipo}${quando}`, titulo: pacote ?? (preco != null ? `${p.titulo} por ${reais(preco)}` : p.titulo), foto: p.foto_url ?? item?.foto_url ?? null, botao: "Pedir agora", acao: () => item && abrir(item), ativo: !!item };
     }),
     ...promocoes.map((p) => {
       const item = p.item_id ? porId.get(p.item_id) : undefined;
@@ -798,6 +870,8 @@ function DetalheProduto({
 }) {
   const [qtd, setQtd] = useState(1);
   const [obs, setObs] = useState("");
+  const temPacote = !!(item.leve && item.pague && item.preco != null);
+  const [pacote, setPacote] = useState(temPacote);
   const [escolhas, setEscolhas] = useState<Record<string, string[]>>(() =>
     Object.fromEntries(grupos.map((g) => [g.id, g.minimo >= 1 && g.maximo === 1 && g.opcoes[0] ? [g.opcoes[0].id] : []])),
   );
@@ -820,7 +894,9 @@ function DetalheProduto({
   const rotulo = grupos
     .flatMap((g) => g.opcoes.filter((o) => escolhas[g.id]?.includes(o.id)).map((o) => o.nome))
     .join(", ");
-  const total = ((item.preco ?? 0) + extra) * qtd;
+  const unidade = (item.preco ?? 0) + extra;
+  const porPacote = pacote && temPacote;
+  const total = porPacote ? unidade * item.pague! * qtd : unidade * qtd;
   const pode = podePedir && item.preco != null && !item.esgotado;
 
   const tocar = (g: GrupoOpcoes, o: Opcao) =>
@@ -846,16 +922,50 @@ function DetalheProduto({
             <div className="flex items-start justify-between gap-3">
               <h2 className="text-[19px] font-bold leading-tight">{item.nome}</h2>
               <span className="shrink-0 text-right">
-                <span className="block text-[17px] font-bold">{item.preco != null ? reais(item.preco) : "Consulte"}</span>
-                {item.antes != null && <span className="text-[12.5px] text-suave line-through">{reais(item.antes)}</span>}
+                <span className="block text-[17px] font-bold">{porPacote ? reais(item.preco! * item.pague!) : item.preco != null ? reais(item.preco) : "Consulte"}</span>
+                {porPacote ? (
+                  <span className="text-[12.5px] text-suave line-through">{reais(item.preco! * item.leve!)}</span>
+                ) : (
+                  item.antes != null && <span className="text-[12.5px] text-suave line-through">{reais(item.antes)}</span>
+                )}
               </span>
             </div>
             {item.descricao && <p className="mt-1.5 text-[13.5px] leading-relaxed text-suave">{item.descricao}</p>}
             {item.selo && !promo && (
               <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-rose-500/15 px-2.5 py-1.5 text-[12.5px] font-semibold text-rose-400">
                 <Tag className="h-3.5 w-3.5" />
-                {item.antes != null && item.preco != null ? `Promoção: de ${reais(item.antes)} por ${reais(item.preco)}` : item.selo}
+                {temPacote
+                  ? `${item.selo}: você economiza ${reais(item.preco! * (item.leve! - item.pague!))}`
+                  : item.antes != null && item.preco != null
+                    ? `Promoção: de ${reais(item.antes)} por ${reais(item.preco)}`
+                    : item.selo}
               </span>
+            )}
+
+            {temPacote && podePedir && (
+              <fieldset className="mt-4">
+                <legend className="text-[13.5px] font-bold">Como quer levar?</legend>
+                {[
+                  { on: true, nome: `Promoção · ${item.leve} unidades`, sub: `sai ${reais((item.preco! * item.pague!) / item.leve!)} cada`, v: item.preco! * item.pague!, antes: item.preco! * item.leve! },
+                  { on: false, nome: "1 unidade", sub: "", v: item.preco!, antes: null as number | null },
+                ].map((o) => (
+                  <button
+                    key={o.nome}
+                    onClick={() => setPacote(o.on)}
+                    className={clsx("mt-2 flex w-full items-center gap-3 rounded-xl border-[1.5px] bg-superficie px-3 py-2.5 text-left", pacote === o.on ? "border-marca bg-destaque-suave" : "border-borda")}
+                  >
+                    <span className={clsx("h-5 w-5 shrink-0 rounded-full border-2", pacote === o.on ? "border-[6px] border-marca" : "border-borda")} />
+                    <span className="flex-1 text-[14px]">
+                      {o.nome}
+                      {o.sub && <span className="block text-[12px] text-suave">{o.sub}</span>}
+                    </span>
+                    <span className="text-right text-[14px] font-bold">
+                      {reais(o.v)}
+                      {o.antes != null && <span className="block text-[12px] font-normal text-suave line-through">{reais(o.antes)}</span>}
+                    </span>
+                  </button>
+                ))}
+              </fieldset>
             )}
             {promo && (
               <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-rose-500/15 px-2.5 py-1.5 text-[12.5px] font-semibold text-rose-400">
@@ -927,7 +1037,7 @@ function DetalheProduto({
             <Passo grande n={qtd} menos={() => setQtd((q) => Math.max(1, q - 1))} mais={() => setQtd((q) => Math.min(50, q + 1))} />
             <button
               disabled={!!faltando}
-              onClick={() => adicionar(qtd, ids, obs, extra, rotulo)}
+              onClick={() => adicionar(porPacote ? qtd * item.leve! : qtd, ids, obs, extra, rotulo)}
               className="flex h-12 flex-1 items-center justify-between rounded-xl bg-marca px-4 text-[15px] font-semibold text-marca-texto disabled:opacity-60"
             >
               <span>{faltando ? `Escolha: ${faltando.nome}` : "Adicionar"}</span>
@@ -936,6 +1046,262 @@ function DetalheProduto({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+// ============================================================
+// Checkout: tudo numa tela só, do "Adicionar" ao "Pagar"
+// ============================================================
+
+/** Desconto de "leve X, pague Y" (mesma conta do servidor: a cada X unidades, as mais baratas saem de graça). */
+function descontosLeve(carrinho: Carrinho, porId: Map<string, ItemVenda>, leves: PromoCardapio[]) {
+  return leves
+    .map((p) => {
+      const ids = new Set(p.itens.map((x) => x.item_id));
+      let qtd = 0;
+      let menor = Infinity;
+      for (const [k, l] of Object.entries(carrinho)) {
+        const item = l.item_id ?? k;
+        if (!ids.has(item)) continue;
+        qtd += l.quantidade;
+        menor = Math.min(menor, (porId.get(item)?.preco ?? 0) + (l.extra ?? 0));
+      }
+      const valor = p.leve && p.pague && qtd >= p.leve ? Math.round(Math.floor(qtd / p.leve) * (p.leve - p.pague) * menor * 100) / 100 : 0;
+      return { titulo: `Leve ${p.leve}, pague ${p.pague}`, valor };
+    })
+    .filter((d) => d.valor > 0);
+}
+
+function estimarCupom(c: Cupom | undefined, total: number, carrinho: Carrinho, porId: Map<string, ItemVenda>) {
+  if (!c) return 0;
+  if (c.pedido_minimo && total < c.pedido_minimo) return 0;
+  if (c.tipo === "percentual") return Math.round(total * (c.valor ?? 0)) / 100;
+  if (c.tipo === "valor") return Math.min(c.valor ?? 0, total);
+  const tem = Object.entries(carrinho).some(([k, l]) => (l.item_id ?? k) === c.item_id);
+  return tem ? Math.min(porId.get(c.item_id ?? "")?.preco ?? 0, total) : 0;
+}
+
+function Checkout({
+  lugar,
+  contexto,
+  carrinho,
+  porId,
+  leves,
+  ultimo,
+  reserva,
+  usuario,
+  estab,
+  prepago,
+  botaoSemComanda,
+  ocupado,
+  erro,
+  mudarLinha,
+  adicionar,
+  temOpcoes,
+  fechar,
+  pagar,
+}: {
+  lugar: string;
+  contexto: string;
+  carrinho: Carrinho;
+  porId: Map<string, ItemVenda>;
+  leves: PromoCardapio[];
+  ultimo: string | null;
+  reserva: ItemVenda[];
+  usuario: string | null;
+  estab: string;
+  prepago: boolean;
+  botaoSemComanda: string | null;
+  ocupado: boolean;
+  erro: string;
+  mudarLinha: (chave: string, d: number) => void;
+  adicionar: (i: ItemVenda) => void;
+  temOpcoes: (id: string) => boolean;
+  fechar: () => void;
+  pagar: (meio: MeioPagamento, cupom: string, valor: number) => void;
+}) {
+  const [meio, setMeio] = useState<MeioPagamento>("pix");
+  const [cupons, setCupons] = useState<Cupom[]>([]);
+  const [cupom, setCupom] = useState("");
+  const [junto, setJunto] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!usuario) return;
+    void buscarCarteira(usuario).then((c) =>
+      setCupons(c.cupons.filter((x) => x.estabelecimento?.id === estab && x.situacao === "disponivel" && Date.parse(x.validade) > Date.now())),
+    );
+  }, [usuario, estab]);
+  useEffect(() => {
+    if (!ultimo) return;
+    void supabase.rpc("cardapio_peca_junto", { p_item: ultimo }).then(({ data, error }) => !error && setJunto((data ?? []) as string[]));
+  }, [ultimo]);
+  useEffect(() => {
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = antes;
+    };
+  }, []);
+
+  const linhas = Object.entries(carrinho);
+  const noCarrinho = new Set(linhas.map(([k, l]) => l.item_id ?? k));
+  const sugestoes = [...junto.map((j) => porId.get(j)).filter(Boolean), ...reserva]
+    .filter((i, n, a) => i && i.preco != null && !i.esgotado && !noCarrinho.has(i.id) && a.findIndex((x) => x?.id === i.id) === n)
+    .slice(0, 2) as ItemVenda[];
+
+  const bruto = linhas.reduce((s, [k, l]) => {
+    const i = porId.get(l.item_id ?? k);
+    return s + ((i?.antes ?? i?.preco ?? 0) + (l.extra ?? 0)) * l.quantidade;
+  }, 0);
+  const liquido = linhas.reduce((s, [k, l]) => s + ((porId.get(l.item_id ?? k)?.preco ?? 0) + (l.extra ?? 0)) * l.quantidade, 0);
+  const leve = descontosLeve(carrinho, porId, leves);
+  const totalLeve = leve.reduce((s, d) => s + d.valor, 0);
+  const escolhido = cupons.find((c) => c.id === cupom);
+  const descCupom = estimarCupom(escolhido, liquido - totalLeve, carrinho, porId);
+  const total = Math.max(0, liquido - totalLeve - descCupom);
+  const promoPreco = bruto - liquido;
+
+  const rotuloBotao = ocupado
+    ? "Aguarde..."
+    : botaoSemComanda ?? (prepago ? (total <= 0 ? "Confirmar pedido" : meio === "pix" ? "Pagar com Pix" : "Pagar com cartão") : "Enviar pedido");
+
+  return (
+    <div className="fixed inset-0 z-[72] flex flex-col bg-fundo" role="dialog" aria-modal="true" aria-label="Seu pedido">
+      <header className="mx-auto flex w-full max-w-xl items-center gap-3 px-4 pb-2 pt-[max(14px,env(safe-area-inset-top))]">
+        <button onClick={fechar} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border border-borda bg-superficie" aria-label="Fechar">
+          <X className="h-5 w-5" />
+        </button>
+        <span className="min-w-0">
+          <b className="block text-[19px] font-semibold leading-tight">Seu pedido</b>
+          <span className="block truncate text-[13px] text-suave">
+            {lugar} · {contexto}
+          </span>
+        </span>
+      </header>
+
+      <div className="mx-auto w-full max-w-xl flex-1 overflow-y-auto px-4 pb-6">
+        <section className="mt-2 rounded-2xl border border-borda bg-superficie px-3.5">
+          <ul className="divide-y divide-borda">
+            {linhas.map(([k, l]) => {
+              const i = porId.get(l.item_id ?? k);
+              if (!i) return null;
+              const un = (i.preco ?? 0) + (l.extra ?? 0);
+              return (
+                <li key={k} className="flex items-center gap-3 py-3">
+                  <Foto url={i.foto_url} className="h-12 w-12 rounded-xl" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[14.5px] font-medium">{i.nome}</span>
+                    {(l.rotulo || l.observacao) && <span className="block truncate text-[12px] text-suave">{[l.rotulo, l.observacao].filter(Boolean).join(" · ")}</span>}
+                    <span className="block text-[13px] text-suave">
+                      {reais(un * l.quantidade)}
+                      {i.antes != null && <span className="ml-1.5 line-through">{reais((i.antes + (l.extra ?? 0)) * l.quantidade)}</span>}
+                    </span>
+                  </span>
+                  <Passo n={l.quantidade} menos={() => mudarLinha(k, -1)} mais={() => mudarLinha(k, 1)} />
+                </li>
+              );
+            })}
+          </ul>
+          <button onClick={fechar} className="block w-full border-t border-borda py-3 text-center text-[14px] font-semibold text-destaque">
+            + Continuar comprando
+          </button>
+        </section>
+
+        {sugestoes.length > 0 && (
+          <>
+            <p className="mb-2 mt-4 text-[13px] font-semibold text-suave">Peça junto</p>
+            <div className="grid grid-cols-2 gap-2">
+              {sugestoes.map((j) => (
+                <button key={j.id} onClick={() => (temOpcoes(j.id) || j.leve ? adicionar(j) : mudarLinha(j.id, 1))} className="flex items-center gap-2 rounded-xl border border-borda bg-superficie p-1.5 text-left">
+                  <Foto url={j.foto_url} className="h-10 w-10 rounded-[9px]" />
+                  <span className="min-w-0 flex-1 text-[12.5px] leading-tight">
+                    <span className="line-clamp-1">{j.nome}</span>
+                    <b>{reais(j.preco ?? 0)}</b>
+                  </span>
+                  <Plus className="mr-1 h-4 w-4 shrink-0 text-destaque" />
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
+        {cupons.map((c) => (
+          <button
+            key={c.id}
+            onClick={() => setCupom(cupom === c.id ? "" : c.id)}
+            className={clsx("mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-dashed px-3 py-2.5 text-left text-[13.5px]", cupom === c.id ? "border-marca bg-destaque-suave" : "border-destaque/50 bg-superficie")}
+          >
+            <span className="flex min-w-0 items-center gap-1.5">
+              <Tag className="h-4 w-4 shrink-0 text-destaque" />
+              <span className="truncate">Cupom: {descreverBeneficio(c)}</span>
+            </span>
+            <b className="shrink-0 text-destaque">{cupom === c.id ? "Usando ✓" : "Usar"}</b>
+          </button>
+        ))}
+
+        {prepago && !botaoSemComanda && total > 0 && (
+          <>
+            <p className="mb-2 mt-4 text-[13px] font-semibold text-suave">Pagamento</p>
+            <div className="grid grid-cols-2 gap-2">
+              {(["pix", "cartao"] as MeioPagamento[]).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setMeio(m)}
+                  className={clsx("flex items-center gap-2.5 rounded-xl border-[1.5px] bg-superficie px-3 py-3 text-[14.5px] font-semibold", meio === m ? "border-marca bg-destaque-suave" : "border-borda")}
+                >
+                  <span className={clsx("h-5 w-5 rounded-full border-2", meio === m ? "border-[6px] border-marca" : "border-borda")} />
+                  {m === "pix" ? "Pix" : "Cartão"}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
+        <section className="mt-4 rounded-2xl border border-borda bg-superficie px-3.5 text-[14.5px]">
+          <p className="flex justify-between border-b border-borda py-3">
+            <span>Itens</span>
+            <span>{reais(bruto)}</span>
+          </p>
+          {promoPreco > 0.004 && (
+            <p className="flex justify-between border-b border-borda py-3 font-semibold text-ok">
+              <span>Promoções</span>
+              <span>− {reais(promoPreco)}</span>
+            </p>
+          )}
+          {leve.map((d) => (
+            <p key={d.titulo} className="flex justify-between border-b border-borda py-3 font-semibold text-ok">
+              <span className="flex items-center gap-1.5">
+                <Tag className="h-4 w-4" />
+                {d.titulo}
+              </span>
+              <span>− {reais(d.valor)}</span>
+            </p>
+          ))}
+          {descCupom > 0 && (
+            <p className="flex justify-between border-b border-borda py-3 font-semibold text-ok">
+              <span>Cupom</span>
+              <span>− {reais(descCupom)}</span>
+            </p>
+          )}
+          <p className="flex justify-between py-3.5 text-[18px] font-bold">
+            <span>Total</span>
+            <span>{reais(total)}</span>
+          </p>
+        </section>
+        {erro && <p className="mt-3 rounded-xl bg-perigo/10 px-3 py-2.5 text-sm text-perigo">{erro}</p>}
+      </div>
+
+      <footer className="mx-auto w-full max-w-xl border-t border-borda px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">
+        <button
+          disabled={ocupado || linhas.length === 0}
+          onClick={() => pagar(meio, cupom, total)}
+          className="flex h-[52px] w-full items-center justify-between rounded-2xl bg-marca px-4 text-[16px] font-semibold text-marca-texto disabled:opacity-60"
+        >
+          <span>{rotuloBotao}</span>
+          {!botaoSemComanda && <span>{reais(total)}</span>}
+        </button>
+      </footer>
     </div>
   );
 }

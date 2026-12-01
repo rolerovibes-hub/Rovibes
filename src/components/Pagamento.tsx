@@ -38,7 +38,10 @@ export function FluxoPagamento({
   conferir,
   aoAprovar,
   fechar,
+  direto,
 }: {
+  /** Já veio escolhido (checkout do cardápio): pula a pergunta "Como você quer pagar?". */
+  direto?: MeioPagamento;
   valor: number | null;
   titulo: string;
   subtitulo?: string;
@@ -47,10 +50,19 @@ export function FluxoPagamento({
   aoAprovar: () => void;
   fechar: () => void;
 }) {
-  const [meio, setMeio] = useState<MeioPagamento>("pix");
-  const [ocupado, setOcupado] = useState(false);
+  const [meio, setMeio] = useState<MeioPagamento>(direto ?? "pix");
+  const [ocupado, setOcupado] = useState(!!direto);
   const [erro, setErro] = useState("");
   const [pix, setPix] = useState<{ r: InicioPagamento; pix: PixGerado } | null>(null);
+
+  const jaFoi = useRef(false);
+  useEffect(() => {
+    if (direto && !jaFoi.current) {
+      jaFoi.current = true;
+      void continuar();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const continuar = async () => {
     setOcupado(true);
@@ -81,6 +93,14 @@ export function FluxoPagamento({
         aoAprovar={aoAprovar}
         voltar={() => setPix(null)}
       />,
+      document.body,
+    );
+
+  if (direto && ocupado && !erro)
+    return createPortal(
+      <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60" role="status">
+        <span className="rounded-2xl bg-superficie px-5 py-4 text-[15px] font-semibold">{meio === "pix" ? "Gerando o Pix..." : "Abrindo o pagamento..."}</span>
+      </div>,
       document.body,
     );
 
