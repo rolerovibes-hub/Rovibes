@@ -721,7 +721,9 @@ function Banners({
       const item = porId.get(p.item_combo_id ?? p.itens[0]?.item_id ?? "");
       const tipo = p.modalidade === "combo" ? "Combo" : p.modalidade === "preco" ? "Preço especial" : `Leve ${p.leve}, pague ${p.pague}`;
       const quando = p.hora_inicio && p.hora_fim ? ` · ${horaCurta(p.hora_inicio)} às ${horaCurta(p.hora_fim)}` : "";
-      return { id: p.id, rotulo: `${p.selo || tipo}${quando}`, titulo: p.titulo, foto: p.foto_url ?? item?.foto_url ?? null, botao: "Pedir agora", acao: () => item && abrir(item), ativo: !!item };
+      const unico = p.modalidade === "preco" && p.itens.length === 1 && p.itens[0].preco != null ? Number(p.itens[0].preco) : null;
+      const preco = p.modalidade === "combo" && p.preco_combo != null ? Number(p.preco_combo) : unico;
+      return { id: p.id, rotulo: `${p.selo || tipo}${quando}`, titulo: preco != null ? `${p.titulo} por ${reais(preco)}` : p.titulo, foto: p.foto_url ?? item?.foto_url ?? null, botao: "Pedir agora", acao: () => item && abrir(item), ativo: !!item };
     }),
     ...promocoes.map((p) => {
       const item = p.item_id ? porId.get(p.item_id) : undefined;

@@ -98,7 +98,7 @@ export function Promocoes() {
     if (!id) return;
     const { data } = await supabase
       .from("promocoes")
-      .select("id, modalidade, leve, pague, preco_combo, titulo, descricao, tipo, valor, item_id, item:cardapio_itens(nome), pedido_minimo, inicio, fim, dias, hora_inicio, hora_fim, limite_total, limite_por_pessoa, validade_dias, situacao")
+      .select("id, modalidade, leve, pague, preco_combo, titulo, descricao, tipo, valor, item_id, item:cardapio_itens!promocoes_item_id_fkey(nome), pedido_minimo, inicio, fim, dias, hora_inicio, hora_fim, limite_total, limite_por_pessoa, validade_dias, situacao")
       .eq("estabelecimento_id", id)
       .order("criado_em", { ascending: false })
       .limit(300);

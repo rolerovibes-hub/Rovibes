@@ -79,7 +79,7 @@ export async function buscarPromocoes(estab: string): Promise<Promocao[]> {
   const agora = new Date().toISOString();
   const { data } = await supabase
     .from("promocoes")
-    .select("id, titulo, descricao, tipo, valor, pedido_minimo, dias, hora_inicio, hora_fim, fim, limite_total, limite_por_pessoa, item_id, item:cardapio_itens(nome)")
+    .select("id, titulo, descricao, tipo, valor, pedido_minimo, dias, hora_inicio, hora_fim, fim, limite_total, limite_por_pessoa, item_id, item:cardapio_itens!promocoes_item_id_fkey(nome)")
     .eq("estabelecimento_id", estab)
     .eq("situacao", "ativa")
     .or("modalidade.is.null,modalidade.eq.cupom")
