@@ -7,12 +7,17 @@ import { Aviso, Campo, Secao } from "@/components/Formulario";
 import { mensagemDeErro, supabase } from "@/lib/supabase";
 import { useBusiness } from "@/lib/acessos";
 import { dataCurta, descreverBeneficio, descreverRegras, DIAS_SEMANA, TipoBeneficio } from "@/lib/beneficio";
+import { carregarPromoCardapio, EditorPromoCardapio, EscolherTipo, PromoCardapio, promoVazia } from "./PromoCardapioEditor";
 import { beneficioDoBanco, beneficioParaBanco, beneficioVazio, CamposBeneficio, useItensCardapio, ValoresBeneficio } from "./CamposBeneficio";
 
 type Situacao = "ativa" | "pausada" | "encerrada";
 
 interface Promocao {
   id: string;
+  modalidade: "cupom" | "preco" | "combo" | "leve_pague";
+  leve: number | null;
+  pague: number | null;
+  preco_combo: number | null;
   titulo: string;
   descricao: string | null;
   tipo: TipoBeneficio;
@@ -86,12 +91,14 @@ export function Promocoes() {
   const [rascunho, setRascunho] = useState<Rascunho | null>(null);
   const [aviso, setAviso] = useState<{ tipo: "erro" | "ok"; texto: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [escolhendoTipo, setEscolhendoTipo] = useState(false);
+  const [editorCardapio, setEditorCardapio] = useState<PromoCardapio | null>(null);
 
   const carregar = useCallback(async () => {
     if (!id) return;
     const { data } = await supabase
       .from("promocoes")
-      .select("id, titulo, descricao, tipo, valor, item_id, item:cardapio_itens(nome), pedido_minimo, inicio, fim, dias, hora_inicio, hora_fim, limite_total, limite_por_pessoa, validade_dias, situacao")
+      .select("id, modalidade, leve, pague, preco_combo, titulo, descricao, tipo, valor, item_id, item:cardapio_itens(nome), pedido_minimo, inicio, fim, dias, hora_inicio, hora_fim, limite_total, limite_por_pessoa, validade_dias, situacao")
       .eq("estabelecimento_id", id)
       .order("criado_em", { ascending: false })
       .limit(300);
@@ -131,7 +138,9 @@ export function Promocoes() {
   };
 
   const editar = (p: Promocao) =>
-    setRascunho({
+    p.modalidade && p.modalidade !== "cupom"
+      ? void executar(async () => setEditorCardapio(await carregarPromoCardapio(p.id)))
+      : setRascunho({
       id: p.id,
       titulo: p.titulo,
       descricao: p.descricao ?? "",
@@ -208,7 +217,7 @@ export function Promocoes() {
     <TelaUniversal
       acoes={
         <>
-          <button className="botao-principal col-span-2 sm:col-span-1" onClick={() => setRascunho(vazio())}>
+          <button className="botao-principal col-span-2 sm:col-span-1" onClick={() => { setRascunho(null); setEditorCardapio(null); setEscolhendoTipo(true); }}>
             <Plus className="h-4 w-4" />
             Nova promoção
           </button>
@@ -248,8 +257,36 @@ export function Promocoes() {
     >
       {aviso && <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso>}
 
+      {escolhendoTipo && (
+        <EscolherTipo
+          cancelar={() => setEscolhendoTipo(false)}
+          continuar={(t) => {
+            setEscolhendoTipo(false);
+            if (t === "cupom") setRascunho(vazio());
+            else setEditorCardapio(promoVazia(t));
+          }}
+        />
+      )}
+
+      {editorCardapio && (
+        <EditorPromoCardapio
+          key={editorCardapio.id ?? editorCardapio.modalidade}
+          estab={id}
+          nomeLugar={atual.estabelecimento?.nome ?? ""}
+          inicial={editorCardapio}
+          fechar={() => setEditorCardapio(null)}
+          salvo={() => {
+            setEditorCardapio(null);
+            setAviso({ tipo: "ok", texto: "Promoção salva." });
+            void carregar();
+          }}
+        />
+      )}
+
+      {!editorCardapio && !escolhendoTipo && (
+      <>
       <p className="cartao px-4 py-3 text-sm text-suave">
-        Os cupons são resgatados pelos clientes no App (é preciso ter conta no RoVibes) e valem só em pedidos feitos pelo RoVibes.
+        Preço promocional, combos e leve/pague valem direto no cardápio do App. Cupons são resgatados pelo cliente no App e valem só em pedidos feitos pelo RoVibes.
       </p>
 
       {rascunho && (
@@ -398,7 +435,15 @@ export function Promocoes() {
                         <span className="block font-medium">{p.titulo}</span>
                         {regras && <span className="block text-[12px] text-suave">{regras}</span>}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-2.5">{descreverBeneficio(p)}</td>
+                      <td className="whitespace-nowrap px-4 py-2.5">
+                        {p.modalidade === "combo"
+                          ? `Combo · ${p.preco_combo != null ? Number(p.preco_combo).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : ""}`
+                          : p.modalidade === "preco"
+                            ? "Preço promocional"
+                            : p.modalidade === "leve_pague"
+                              ? `Leve ${p.leve}, pague ${p.pague}`
+                              : descreverBeneficio(p)}
+                      </td>
                       <td className="codigo whitespace-nowrap px-4 py-2.5 text-sm">
                         {dataCurta(p.inicio)} – {p.fim ? dataCurta(p.fim) : "sem fim"}
                       </td>
@@ -416,6 +461,8 @@ export function Promocoes() {
           </div>
         )}
       </section>
+      </>
+      )}
     </TelaUniversal>
   );
 }

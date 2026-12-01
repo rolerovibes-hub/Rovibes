@@ -82,6 +82,7 @@ export async function buscarPromocoes(estab: string): Promise<Promocao[]> {
     .select("id, titulo, descricao, tipo, valor, pedido_minimo, dias, hora_inicio, hora_fim, fim, limite_total, limite_por_pessoa, item_id, item:cardapio_itens(nome)")
     .eq("estabelecimento_id", estab)
     .eq("situacao", "ativa")
+    .or("modalidade.is.null,modalidade.eq.cupom")
     .lte("inicio", agora)
     .or(`fim.is.null,fim.gt.${agora}`)
     .order("criado_em", { ascending: false });

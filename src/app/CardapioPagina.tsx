@@ -28,6 +28,25 @@ interface GrupoOpcoes {
   opcoes: Opcao[];
 }
 type Carrinho = Record<string, LinhaGuardada>;
+/** Item como aparece no App: preço que vale agora, preço de antes (riscado) e selo da promoção. */
+type ItemVenda = ItemCardapio & { antes?: number | null; selo?: string | null };
+interface PromoCardapio {
+  id: string;
+  modalidade: "preco" | "combo" | "leve_pague" | "cupom";
+  titulo: string;
+  descricao: string | null;
+  selo: string | null;
+  foto_url: string | null;
+  banner: boolean;
+  destaque: boolean;
+  preco_combo: number | null;
+  leve: number | null;
+  pague: number | null;
+  item_combo_id: string | null;
+  hora_inicio: string | null;
+  hora_fim: string | null;
+  itens: { item_id: string; quantidade: number; preco: number | null }[];
+}
 
 /** Opções de todos os itens do lugar (uma busca só). Sem a atualização 065, volta vazio. */
 function useOpcoes(estab: string) {
@@ -61,7 +80,8 @@ export function CardapioPagina() {
   const navegar = useNavigate();
   const dados = useLugar(id);
   const opcoes = useOpcoes(id);
-  const [aberto, setAberto] = useState<ItemCardapio | null>(null);
+  const [aberto, setAberto] = useState<ItemVenda | null>(null);
+  const [promoCard, setPromoCard] = useState<{ ativas: PromoCardapio[]; combos_fora: string[] }>({ ativas: [], combos_fora: [] });
   const [modelo, setModelo] = useState<ModeloAtendimento | null | undefined>(undefined);
   const [escolhendoMesa, setEscolhendoMesa] = useState(false);
   const [abrindo, setAbrindo] = useState(false);
@@ -78,17 +98,46 @@ export function CardapioPagina() {
   useEffect(() => {
     buscarModelo(id).then(setModelo);
     void buscarPromocoes(id).then(setPromocoes);
+    void supabase.rpc("promocoes_do_cardapio", { p_estab: id }).then(({ data, error }) => !error && data && setPromoCard(data as typeof promoCard));
     void supabase.rpc("cardapio_mais_pedidos", { p_estab: id }).then(({ data, error }) => !error && data && setMaisPedidos(data as typeof maisPedidos));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  const itens = useMemo(() => dados?.itens ?? [], [dados]);
+  const itens = useMemo<ItemVenda[]>(() => {
+    const base = dados?.itens ?? [];
+    const porBase = new Map(base.map((i) => [i.id, i]));
+    const preco = new Map<string, number>();
+    const leve = new Map<string, PromoCardapio>();
+    const combo = new Map<string, PromoCardapio>();
+    for (const p of promoCard.ativas) {
+      if (p.modalidade === "preco") for (const x of p.itens) if (x.preco != null && (preco.get(x.item_id) ?? Infinity) > Number(x.preco)) preco.set(x.item_id, Number(x.preco));
+      if (p.modalidade === "leve_pague") for (const x of p.itens) leve.set(x.item_id, p);
+      if (p.modalidade === "combo" && p.item_combo_id) combo.set(p.item_combo_id, p);
+    }
+    const fora = new Set(promoCard.combos_fora);
+    return base
+      .filter((i) => !fora.has(i.id))
+      .map((i) => {
+        const p = preco.get(i.id);
+        const c = combo.get(i.id);
+        const l = leve.get(i.id);
+        if (p != null && i.preco != null && p < i.preco) return { ...i, preco: p, antes: i.preco, selo: `−${Math.round((1 - p / i.preco) * 100)}%` };
+        if (c) {
+          const soma = c.itens.reduce((t, x) => t + (porBase.get(x.item_id)?.preco ?? 0) * x.quantidade, 0);
+          return { ...i, antes: soma > (i.preco ?? 0) ? soma : null, selo: c.selo || "Combo" };
+        }
+        if (l) return { ...i, selo: `Leve ${l.leve}, pague ${l.pague}` };
+        return i;
+      });
+  }, [dados, promoCard]);
   const porId = useMemo(() => new Map(itens.map((i) => [i.id, i])), [itens]);
   const grupos = useMemo(() => (dados ? agruparCardapio(dados.categorias, itens) : []), [dados, itens]);
-  const destaques = itens.filter((i) => i.destaque && i.preco != null);
+  const emDestaque = new Set(promoCard.ativas.filter((p) => p.destaque).flatMap((p) => (p.item_combo_id ? [p.item_combo_id] : p.itens.map((x) => x.item_id))));
+  const destaques = itens.filter((i) => (i.destaque || emDestaque.has(i.id)) && i.preco != null);
   const ranking = (maisPedidos?.itens ?? []).map((m) => ({ ...m, item: porId.get(m.item_id) })).filter((m) => m.item && m.item.preco != null).slice(0, 3);
   const promoPorItem = useMemo(() => new Map(promocoes.filter((p) => p.item_id).map((p) => [p.item_id as string, p])), [promocoes]);
-  const temParaVoce = promocoes.length > 0 || destaques.length > 0 || ranking.length > 0;
+  const bannersCardapio = promoCard.ativas.filter((p) => p.banner);
+  const temParaVoce = promocoes.length > 0 || bannersCardapio.length > 0 || destaques.length > 0 || ranking.length > 0;
 
   // Entra na comanda (mesa da lista ou balcão) e já abre a revisão do pedido.
   const abrirComanda = async (rpc: "entrar_na_mesa_id" | "abrir_pedido_balcao", args: Record<string, string>) => {
@@ -128,7 +177,7 @@ export function CardapioPagina() {
   const qtdDoItem = (item: string) => Object.entries(carrinho).reduce((s, [k, l]) => s + ((l.item_id ?? k) === item ? l.quantidade : 0), 0);
   const temOpcoes = (item: string) => (opcoes.get(item)?.length ?? 0) > 0;
   // "+" rápido: item sem opções entra direto; com opções, abre o detalhe para escolher.
-  const adicionarRapido = (i: ItemCardapio) => (temOpcoes(i.id) ? setAberto(i) : mudarLinha(i.id, 1));
+  const adicionarRapido = (i: ItemVenda) => (temOpcoes(i.id) ? setAberto(i) : mudarLinha(i.id, 1));
 
   if (!dados) return <Carregando />;
   if (!dados.lugar) return <LugarNaoEncontrado />;
@@ -189,7 +238,9 @@ export function CardapioPagina() {
         <>
           {temParaVoce && (
             <section id="sec-para-voce" data-aba="para-voce" className="scroll-mt-28 pt-3">
-              {promocoes.length > 0 && <Banners promocoes={promocoes} porId={porId} pegar={(p) => void pegarCupom(p)} abrir={(i) => setAberto(i)} />}
+              {(promocoes.length > 0 || bannersCardapio.length > 0) && (
+                <Banners promocoes={promocoes} cardapio={bannersCardapio} porId={porId} pegar={(p) => void pegarCupom(p)} abrir={(i) => setAberto(i)} />
+              )}
               {aviso && <p className="mx-4 mt-2 rounded-xl bg-elevado px-3 py-2 text-[13px]">{aviso}</p>}
               {destaques.length > 0 && (
                 <>
@@ -537,7 +588,7 @@ function CartaoDestaque({
   abrir,
   mais,
 }: {
-  item: ItemCardapio;
+  item: ItemVenda;
   promo?: Promocao;
   maisPedido: boolean;
   qtd: number;
@@ -545,7 +596,7 @@ function CartaoDestaque({
   abrir: () => void;
   mais: () => void;
 }) {
-  const selo = seloPromo(promo) ?? (maisPedido ? "Mais pedido" : null);
+  const selo = item.selo ?? seloPromo(promo) ?? (maisPedido ? "Mais pedido" : null);
   return (
     <div className="w-[152px] shrink-0">
       <div className="relative h-[176px] overflow-hidden rounded-2xl bg-elevado">
@@ -560,7 +611,7 @@ function CartaoDestaque({
           <span className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/60 to-transparent" />
         </button>
         {selo && (
-          <span className={clsx("absolute left-2 top-2 rounded-lg border border-white/15 px-2 py-1 text-[10.5px] font-bold tracking-wide text-white backdrop-blur", promo ? "bg-rose-700" : "bg-black/60")}>
+          <span className={clsx("absolute left-2 top-2 rounded-lg border border-white/15 px-2 py-1 text-[10.5px] font-bold tracking-wide text-white backdrop-blur", promo || item.selo ? "bg-rose-700" : "bg-black/60")}>
             {selo}
           </span>
         )}
@@ -573,6 +624,7 @@ function CartaoDestaque({
       <button onClick={abrir} className="mt-2 block w-full text-left">
         <b className="block truncate text-[13.5px] font-semibold">{item.nome}</b>
         <span className="text-[13.5px] font-bold">{item.preco != null ? reais(item.preco) : "Consulte"}</span>
+        {item.antes != null && <span className="ml-1.5 text-[12px] font-medium text-suave line-through">{reais(item.antes)}</span>}
       </button>
     </div>
   );
@@ -588,7 +640,7 @@ function LinhaProduto({
   mais,
   menos,
 }: {
-  item: ItemCardapio;
+  item: ItemVenda;
   promo?: Promocao;
   qtd: number;
   comOpcoes: boolean;
@@ -606,6 +658,13 @@ function LinhaProduto({
         {item.descricao && <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-suave">{item.descricao}</p>}
         <span className="mt-1.5 flex items-center gap-2">
           <span className="text-[14px] font-bold">{item.preco != null ? reais(item.preco) : "Consulte"}</span>
+          {item.antes != null && <span className="text-[12px] text-suave line-through">{reais(item.antes)}</span>}
+          {item.selo && !promo && (
+            <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/15 px-1.5 py-0.5 text-[11px] font-bold text-rose-400">
+              <Tag className="h-3 w-3" />
+              {item.selo}
+            </span>
+          )}
           {promo && (
             <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/15 px-1.5 py-0.5 text-[11px] font-bold text-rose-400">
               <Tag className="h-3 w-3" />
@@ -640,19 +699,46 @@ function LinhaProduto({
   );
 }
 
-function Banners({ promocoes, porId, pegar, abrir }: { promocoes: Promocao[]; porId: Map<string, ItemCardapio>; pegar: (p: Promocao) => void; abrir: (i: ItemCardapio) => void }) {
+const horaCurta = (h: string | null) => (h ? h.slice(0, 5).replace(":00", "H").replace(":", "H") : "");
+
+function Banners({
+  promocoes,
+  cardapio,
+  porId,
+  pegar,
+  abrir,
+}: {
+  promocoes: Promocao[];
+  cardapio: PromoCardapio[];
+  porId: Map<string, ItemVenda>;
+  pegar: (p: Promocao) => void;
+  abrir: (i: ItemVenda) => void;
+}) {
   const [atual, setAtual] = useState(0);
   const trilho = useRef<HTMLDivElement>(null);
+  const cartoes = [
+    ...cardapio.map((p) => {
+      const item = porId.get(p.item_combo_id ?? p.itens[0]?.item_id ?? "");
+      const tipo = p.modalidade === "combo" ? "Combo" : p.modalidade === "preco" ? "Preço especial" : `Leve ${p.leve}, pague ${p.pague}`;
+      const quando = p.hora_inicio && p.hora_fim ? ` · ${horaCurta(p.hora_inicio)} às ${horaCurta(p.hora_fim)}` : "";
+      return { id: p.id, rotulo: `${p.selo || tipo}${quando}`, titulo: p.titulo, foto: p.foto_url ?? item?.foto_url ?? null, botao: "Pedir agora", acao: () => item && abrir(item), ativo: !!item };
+    }),
+    ...promocoes.map((p) => {
+      const item = p.item_id ? porId.get(p.item_id) : undefined;
+      return { id: p.id, rotulo: descreverBeneficio(p), titulo: p.titulo, foto: item?.foto_url ?? null, botao: item ? "Pedir agora" : "Pegar cupom", acao: () => (item ? abrir(item) : pegar(p)), ativo: true };
+    }),
+  ].filter((c) => c.ativo);
   useEffect(() => {
-    if (promocoes.length < 2) return;
+    if (cartoes.length < 2) return;
     const t = window.setInterval(() => {
       const el = trilho.current;
       if (!el || document.hidden) return;
-      const prox = (Math.round(el.scrollLeft / el.clientWidth) + 1) % promocoes.length;
+      const prox = (Math.round(el.scrollLeft / el.clientWidth) + 1) % cartoes.length;
       el.scrollTo({ left: prox * el.clientWidth, behavior: "smooth" });
     }, 5000);
     return () => window.clearInterval(t);
-  }, [promocoes.length]);
+  }, [cartoes.length]);
+  if (!cartoes.length) return null;
   return (
     <div>
       <div
@@ -660,29 +746,26 @@ function Banners({ promocoes, porId, pegar, abrir }: { promocoes: Promocao[]; po
         onScroll={(e) => setAtual(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
         className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
       >
-        {promocoes.map((p) => {
-          const item = p.item_id ? porId.get(p.item_id) : undefined;
-          return (
-            <div key={p.id} className="w-full shrink-0 snap-center px-4">
-              <div className="relative h-[150px] overflow-hidden rounded-[18px] bg-gradient-to-br from-[#4c1d95] to-[#be185d]">
-                {item?.foto_url && <img src={item.foto_url} alt="" className="absolute inset-0 h-full w-full object-cover" />}
-                <span className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/50 to-transparent" />
-                <div className="absolute inset-y-4 left-4 flex w-[62%] flex-col justify-between text-white">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-rose-300">{descreverBeneficio(p)}</span>
-                  <b className="line-clamp-2 text-[18px] font-bold leading-tight">{p.titulo}</b>
-                  <button onClick={() => (item ? abrir(item) : pegar(p))} className="self-start rounded-[10px] bg-white px-3.5 py-1.5 text-[13px] font-bold text-[#4c1d95]">
-                    {item ? "Pedir agora" : "Pegar cupom"}
-                  </button>
-                </div>
+        {cartoes.map((c) => (
+          <div key={c.id} className="w-full shrink-0 snap-center px-4">
+            <div className="relative h-[150px] overflow-hidden rounded-[18px] bg-gradient-to-br from-[#4c1d95] to-[#be185d]">
+              {c.foto && <img src={c.foto} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+              <span className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/50 to-transparent" />
+              <div className="absolute inset-y-4 left-4 flex w-[62%] flex-col justify-between text-white">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-rose-300">{c.rotulo}</span>
+                <b className="line-clamp-2 text-[18px] font-bold leading-tight">{c.titulo}</b>
+                <button onClick={c.acao} className="self-start rounded-[10px] bg-white px-3.5 py-1.5 text-[13px] font-bold text-[#4c1d95]">
+                  {c.botao}
+                </button>
               </div>
             </div>
-          );
-        })}
+          </div>
+        ))}
       </div>
-      {promocoes.length > 1 && (
+      {cartoes.length > 1 && (
         <div className="mt-2 flex justify-center gap-1.5">
-          {promocoes.map((p, n) => (
-            <span key={p.id} className={clsx("h-1.5 rounded-full transition-all", n === atual ? "w-4 bg-destaque" : "w-1.5 bg-borda")} />
+          {cartoes.map((c, n) => (
+            <span key={c.id} className={clsx("h-1.5 rounded-full transition-all", n === atual ? "w-4 bg-destaque" : "w-1.5 bg-borda")} />
           ))}
         </div>
       )}
@@ -701,14 +784,14 @@ function DetalheProduto({
   adicionarJunto,
   qtdJunto,
 }: {
-  item: ItemCardapio;
+  item: ItemVenda;
   grupos: GrupoOpcoes[];
   promo?: Promocao;
-  porId: Map<string, ItemCardapio>;
+  porId: Map<string, ItemVenda>;
   podePedir: boolean;
   fechar: () => void;
   adicionar: (qtd: number, opcoes: string[], obs: string, extra: number, rotulo: string) => void;
-  adicionarJunto: (i: ItemCardapio) => void;
+  adicionarJunto: (i: ItemVenda) => void;
   qtdJunto: (id: string) => number;
 }) {
   const [qtd, setQtd] = useState(1);
@@ -760,9 +843,18 @@ function DetalheProduto({
           <div className="px-[18px] pb-4 pt-4">
             <div className="flex items-start justify-between gap-3">
               <h2 className="text-[19px] font-bold leading-tight">{item.nome}</h2>
-              <span className="shrink-0 text-[17px] font-bold">{item.preco != null ? reais(item.preco) : "Consulte"}</span>
+              <span className="shrink-0 text-right">
+                <span className="block text-[17px] font-bold">{item.preco != null ? reais(item.preco) : "Consulte"}</span>
+                {item.antes != null && <span className="text-[12.5px] text-suave line-through">{reais(item.antes)}</span>}
+              </span>
             </div>
             {item.descricao && <p className="mt-1.5 text-[13.5px] leading-relaxed text-suave">{item.descricao}</p>}
+            {item.selo && !promo && (
+              <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-rose-500/15 px-2.5 py-1.5 text-[12.5px] font-semibold text-rose-400">
+                <Tag className="h-3.5 w-3.5" />
+                {item.antes != null && item.preco != null ? `Promoção: de ${reais(item.antes)} por ${reais(item.preco)}` : item.selo}
+              </span>
+            )}
             {promo && (
               <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-rose-500/15 px-2.5 py-1.5 text-[12.5px] font-semibold text-rose-400">
                 <Tag className="h-3.5 w-3.5" />
