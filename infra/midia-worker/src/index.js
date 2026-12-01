@@ -94,6 +94,7 @@ async function entregar(req, env, ctx, chave, cors) {
   h.set("etag", obj.httpEtag);
   h.set("cache-control", CACHE);
   h.set("accept-ranges", "bytes");
+  h.set("x-content-type-options", "nosniff");
 
   // Não mudou desde a última vez (If-None-Match): o aparelho usa o que já tem.
   if (!("body" in obj) || !obj.body) return comCors(new Response(null, { status: 304, headers: h }), cors);
