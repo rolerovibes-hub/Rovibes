@@ -108,6 +108,7 @@ export function CameraRoVibes({ capturado, fechar, modoInicial = "foto" }: { cap
     g.drawImage(v, sx, sy, sw, sh, 0, 0, sw, sh);
     c.toBlob(
       (b) => {
+        c.width = c.height = 0;
         if (!b) return;
         desligar();
         capturado(new File([b], `foto-${Date.now()}.jpg`, { type: "image/jpeg" }));

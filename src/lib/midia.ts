@@ -120,8 +120,12 @@ export async function capaDoVideo(arquivo: Blob, segundo = 0.1): Promise<Blob> {
     c.width = Math.max(1, Math.round(v.videoWidth * escala));
     c.height = Math.max(1, Math.round(v.videoHeight * escala));
     c.getContext("2d")!.drawImage(v, 0, 0, c.width, c.height);
-    return await new Promise<Blob>((ok, falha) => c.toBlob((b) => (b ? ok(b) : falha(new Error("Sem capa"))), "image/jpeg", 0.82));
+    const capa = await new Promise<Blob>((ok, falha) => c.toBlob((b) => (b ? ok(b) : falha(new Error("Sem capa"))), "image/jpeg", 0.82));
+    c.width = c.height = 0; // libera a memória do canvas (no iPhone, acumular trava o app)
+    return capa;
   } finally {
+    v.removeAttribute("src");
+    v.load();
     URL.revokeObjectURL(url);
   }
 }

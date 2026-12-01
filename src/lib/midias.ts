@@ -96,25 +96,49 @@ function enviar(chave: string, arquivo: Blob, tipo: string, token: string, aoPro
   });
 }
 
-/** Gera as versões de uma foto (WebP; JPEG onde o aparelho não gera WebP). */
-async function versoesDaFoto(foto: Blob) {
+/** O aparelho gera WebP no canvas? (Safari/iPhone não gera: devolve PNG, que é lento e pesado.) Testa uma vez só. */
+let webpOk: boolean | null = null;
+function geraWebp() {
+  if (webpOk == null) {
+    try {
+      const c = document.createElement("canvas");
+      c.width = c.height = 2;
+      webpOk = c.toDataURL("image/webp").startsWith("data:image/webp");
+      c.width = c.height = 0;
+    } catch {
+      webpOk = false;
+    }
+  }
+  return webpOk;
+}
+
+/** Dá uma pausa para a tela respirar entre um trabalho pesado e outro (evita travar o app). */
+const respirar = () => new Promise<void>((ok) => window.setTimeout(ok, 0));
+
+/**
+ * Gera as versões de uma foto, da maior para a menor, uma de cada vez e liberando a memória
+ * de cada canvas logo depois (no iPhone, canvas acumulado trava o app até fechar e abrir de novo).
+ */
+async function* versoesDaFoto(foto: Blob) {
   const img = await createImageBitmap(foto);
   const lado = Math.max(img.width, img.height);
-  const lista: { nome: string; blob: Blob; tipo: string }[] = [];
-  for (const t of TAMANHOS) {
-    const escala = Math.min(1, t / lado);
-    const c = document.createElement("canvas");
-    c.width = Math.max(1, Math.round(img.width * escala));
-    c.height = Math.max(1, Math.round(img.height * escala));
-    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
-    let blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/webp", 0.8));
-    if (!blob || blob.type !== "image/webp") blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/jpeg", 0.82));
-    if (!blob) throw new Error("Não foi possível preparar a foto.");
-    lista.push({ nome: `${t}.${blob.type === "image/webp" ? "webp" : "jpg"}`, blob, tipo: blob.type });
+  const tipo = geraWebp() ? "image/webp" : "image/jpeg";
+  try {
+    for (const t of [...TAMANHOS].reverse()) {
+      const escala = Math.min(1, t / lado);
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.width * escala));
+      c.height = Math.max(1, Math.round(img.height * escala));
+      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, tipo, tipo === "image/webp" ? 0.8 : 0.82));
+      c.width = c.height = 0;
+      if (!blob) throw new Error("Não foi possível preparar a foto.");
+      yield { nome: `${t}.${blob.type === "image/webp" ? "webp" : "jpg"}`, blob, tipo: blob.type, largura: img.width, altura: img.height };
+      await respirar();
+    }
+  } finally {
+    img.close();
   }
-  const dims = { largura: img.width, altura: img.height };
-  img.close();
-  return { lista, ...dims };
 }
 
 /**
@@ -132,16 +156,25 @@ export async function enviarParaR2(balde: string, caminho: string, arquivo: Blob
   let dims: { largura?: number; altura?: number } = {};
 
   if (ehFoto) {
-    const v = await versoesDaFoto(arquivo);
-    dims = { largura: v.largura, altura: v.altura };
     const ext = EXT[tipo] ?? "jpg";
-    // A versão principal (1280) primeiro: a publicação já pode sair. As outras seguem por trás, ao mesmo tempo.
-    const principalV = v.lista[v.lista.length - 1];
-    await enviar(`${base}/${principalV.nome}`, principalV.blob, principalV.tipo, token, aoProgresso);
-    const resto = [...v.lista.slice(0, -1), { nome: `original.${ext}`, blob: arquivo, tipo }];
-    for (const x of [principalV, ...resto]) variantes[x.nome.split(".")[0]] = x.nome;
-    void Promise.allSettled(resto.map((x) => enviar(`${base}/${x.nome}`, x.blob, x.tipo, token)));
-    principal = `${base}/${v.lista[v.lista.length - 1].nome}`;
+    const gerador = versoesDaFoto(arquivo);
+    // A versão principal (1280) primeiro: a publicação já pode sair. As menores são geradas e enviadas por trás, uma de cada vez.
+    const primeira = await gerador.next();
+    if (primeira.done) throw new Error("Não foi possível preparar a foto.");
+    const p = primeira.value;
+    dims = { largura: p.largura, altura: p.altura };
+    await enviar(`${base}/${p.nome}`, p.blob, p.tipo, token, aoProgresso);
+    principal = `${base}/${p.nome}`;
+    const ext2 = p.nome.split(".")[1];
+    variantes = Object.fromEntries([...TAMANHOS.map((t) => [String(t), `${t}.${ext2}`]), ["original", `original.${ext}`]]);
+    void (async () => {
+      try {
+        for await (const v of gerador) await enviar(`${base}/${v.nome}`, v.blob, v.tipo, token).catch(() => undefined);
+        await enviar(`${base}/original.${ext}`, arquivo, tipo, token).catch(() => undefined);
+      } catch {
+        /* versões menores são opcionais: a tela usa a principal se faltar alguma */
+      }
+    })();
   } else {
     const nome = `${tipo.startsWith("video/") ? "video" : tipo.startsWith("audio/") ? "audio" : "arquivo"}.${EXT[tipo.split(";")[0]] ?? "bin"}`;
     await enviar(`${base}/${nome}`, arquivo, tipo, token, aoProgresso);

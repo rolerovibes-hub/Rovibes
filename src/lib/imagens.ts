@@ -75,9 +75,11 @@ export async function reduzirImagem(arquivo: File, ladoMaximo = 1600): Promise<B
     ctx.fillStyle = "#fff"; // PNG com fundo transparente não fica preto no JPEG
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(fonte.desenho, 0, 0, canvas.width, canvas.height);
-    return await new Promise<Blob>((ok, falha) =>
+    const pronto = await new Promise<Blob>((ok, falha) =>
       canvas.toBlob((b) => (b ? ok(b) : falha(new Error("Não foi possível preparar a imagem."))), "image/jpeg", 0.85),
     );
+    canvas.width = canvas.height = 0; // libera a memória do canvas (no iPhone, acumular trava o app)
+    return pronto;
   } finally {
     fonte.liberar();
   }
