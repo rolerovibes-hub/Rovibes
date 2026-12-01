@@ -17,19 +17,28 @@ export interface ItemParaPedido {
 export interface Escolha {
   quantidade: number;
   observacao: string;
+  /** Linha com opções: a chave do carrinho é outra; aqui fica o item do cardápio. */
+  item_id?: string;
+  opcoes?: string[];
+  /** Ex.: "Gin, Sem gelo" */
+  rotulo?: string;
+  /** Soma dos adicionais das opções (por unidade). */
+  extra?: number;
 }
+
+export const itemDaLinha = (chave: string, e: Escolha) => e.item_id ?? chave;
 
 export type Carrinho = Record<string, Escolha>;
 
 export const totalDoCarrinho = (c: Carrinho, itens: ItemParaPedido[]) =>
-  Object.entries(c).reduce((s, [id, e]) => s + (itens.find((i) => i.id === id)?.preco ?? 0) * e.quantidade, 0);
+  Object.entries(c).reduce((s, [k, e]) => s + ((itens.find((i) => i.id === itemDaLinha(k, e))?.preco ?? 0) + (e.extra ?? 0)) * e.quantidade, 0);
 
 export const qtdNoCarrinho = (c: Carrinho) => Object.values(c).reduce((s, e) => s + e.quantidade, 0);
 
 export const carrinhoParaBanco = (c: Carrinho) =>
   Object.entries(c)
     .filter(([, e]) => e.quantidade > 0)
-    .map(([item_id, e]) => ({ item_id, quantidade: e.quantidade, observacao: e.observacao.trim() || null }));
+    .map(([k, e]) => ({ item_id: itemDaLinha(k, e), quantidade: e.quantidade, observacao: e.observacao.trim() || null, opcoes: e.opcoes ?? [] }));
 
 /** Lista do cardápio com quantidades, usada no App (cliente) e no Business (equipe lançando). */
 export function MontarPedido({ itens, carrinho, mudar, compacto }: { itens: ItemParaPedido[]; carrinho: Carrinho; mudar: (c: Carrinho) => void; compacto?: boolean }) {

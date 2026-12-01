@@ -3,6 +3,7 @@ import { Beneficio } from "@/lib/beneficio";
 
 export interface Promocao extends Beneficio {
   id: string;
+  item_id?: string | null;
   titulo: string;
   descricao: string | null;
   fim: string | null;
@@ -78,7 +79,7 @@ export async function buscarPromocoes(estab: string): Promise<Promocao[]> {
   const agora = new Date().toISOString();
   const { data } = await supabase
     .from("promocoes")
-    .select("id, titulo, descricao, tipo, valor, pedido_minimo, dias, hora_inicio, hora_fim, fim, limite_total, limite_por_pessoa, item:cardapio_itens(nome)")
+    .select("id, titulo, descricao, tipo, valor, pedido_minimo, dias, hora_inicio, hora_fim, fim, limite_total, limite_por_pessoa, item_id, item:cardapio_itens(nome)")
     .eq("estabelecimento_id", estab)
     .eq("situacao", "ativa")
     .lte("inicio", agora)

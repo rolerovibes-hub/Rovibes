@@ -298,20 +298,24 @@ export async function pagarPedido(pedido: string, meio: MeioPagamento = "cartao"
 }
 
 /** Pedido montado no cardápio, guardado até a pessoa entrar na comanda (mesa, balcão ou QR). */
-export function guardarCarrinho(estab: string, itens: Record<string, number>) {
+export type LinhaGuardada = { quantidade: number; observacao: string; item_id?: string; opcoes?: string[]; rotulo?: string; extra?: number };
+export function guardarCarrinho(estab: string, itens: Record<string, LinhaGuardada>) {
   try {
     sessionStorage.setItem(`rovibes:carrinho:${estab}`, JSON.stringify({ itens, em: Date.now() }));
   } catch {
     /* sem armazenamento */
   }
 }
-export function pegarCarrinho(estab: string): Record<string, number> | null {
+export function pegarCarrinho(estab: string): Record<string, LinhaGuardada> | null {
   try {
     const bruto = sessionStorage.getItem(`rovibes:carrinho:${estab}`);
     if (!bruto) return null;
     sessionStorage.removeItem(`rovibes:carrinho:${estab}`);
-    const d = JSON.parse(bruto) as { itens: Record<string, number>; em: number };
-    return Date.now() - d.em < 2 * 3600 * 1000 ? d.itens : null;
+    const d = JSON.parse(bruto) as { itens: Record<string, LinhaGuardada | number>; em: number };
+    if (Date.now() - d.em >= 2 * 3600 * 1000) return null;
+    const saida: Record<string, LinhaGuardada> = {};
+    for (const [k, v] of Object.entries(d.itens)) saida[k] = typeof v === "number" ? { quantidade: v, observacao: "" } : v;
+    return saida;
   } catch {
     return null;
   }

@@ -1,3 +1,4 @@
+import { OpcoesItem } from "./OpcoesItem";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { ChevronLeft, ChevronRight, Eye, EyeOff, FolderPlus, ImagePlus, Pencil, Plus, Search, Star, Trash2, UtensilsCrossed, X } from "lucide-react";
@@ -334,7 +335,7 @@ export function Cardapio() {
                   checked={rascunho.destaque}
                   onChange={(e) => setRascunho({ ...rascunho, destaque: e.target.checked })}
                 />
-                Mostrar em "Os mais pedidos"
+                Mostrar em "Destaques" no App
               </label>
               {locais.length > 0 && (
                 <Campo rotulo="De qual estoque sai na venda?" className="sm:col-span-2">
@@ -369,6 +370,7 @@ export function Cardapio() {
               </button>
             </div>
           </form>
+          {rascunho.id && id && <OpcoesItem estab={id} item={rascunho.id} outros={itens.map((x) => ({ id: x.id, nome: x.nome }))} />}
           {rascunho.id && id ? (
             <ReceitaItem estab={id} item={rascunho.id} nomeItem={rascunho.nome} />
           ) : (

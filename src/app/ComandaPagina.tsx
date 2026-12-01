@@ -506,7 +506,10 @@ export function ComandaPagina() {
 
       {aberta && (
         <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl px-4 pb-3">
-          <button className="botao-principal h-12 w-full rounded-full text-[15px] shadow-lg" onClick={() => setPedindo(true)}>
+          <button
+            className="botao-principal h-12 w-full rounded-full text-[15px] shadow-lg"
+            onClick={() => (comanda.estabelecimento?.id ? navegar(`/lugar/${comanda.estabelecimento.id}/cardapio`) : setPedindo(true))}
+          >
             <Plus className="h-5 w-5" />
             Fazer pedido
           </button>
@@ -595,7 +598,8 @@ function FolhaPedido({
       const guardado = pegarCarrinho(estab);
       if (guardado) {
         const c: Carrinho = {};
-        for (const [idItem, q] of Object.entries(guardado)) if (q > 0 && lista.some((i) => i.id === idItem && i.preco != null)) c[idItem] = { quantidade: q, observacao: "" };
+        for (const [chave, e] of Object.entries(guardado))
+          if (e.quantidade > 0 && lista.some((i) => i.id === (e.item_id ?? chave) && i.preco != null)) c[chave] = { ...e, observacao: e.observacao ?? "" };
         if (Object.keys(c).length) {
           setCarrinho(c);
           setEtapa("revisar");
@@ -655,16 +659,17 @@ function FolhaPedido({
         ) : (
           <div className="space-y-5">
             <ul className="cartao divide-y divide-borda text-sm">
-              {Object.entries(carrinho).map(([idItem, e]) => {
-                const i = lista.find((x) => x.id === idItem);
+              {Object.entries(carrinho).map(([chave, e]) => {
+                const i = lista.find((x) => x.id === (e.item_id ?? chave));
                 if (!i) return null;
                 return (
-                  <li key={idItem} className="flex justify-between gap-3 px-4 py-2.5">
+                  <li key={chave} className="flex justify-between gap-3 px-4 py-2.5">
                     <span>
                       {e.quantidade}× {i.nome}
+                      {e.rotulo && <span className="block text-[12px] text-suave">{e.rotulo}</span>}
                       {e.observacao.trim() && <span className="block text-[12px] text-suave">{e.observacao}</span>}
                     </span>
-                    <span className="codigo">{reais((i.preco ?? 0) * e.quantidade)}</span>
+                    <span className="codigo">{reais(((i.preco ?? 0) + (e.extra ?? 0)) * e.quantidade)}</span>
                   </li>
                 );
               })}
