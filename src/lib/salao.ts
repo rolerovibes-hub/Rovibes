@@ -264,6 +264,8 @@ export async function buscarRegraEntrega(estab: string): Promise<RegraEntrega> {
 // ------------------------------------------------------------
 export interface ModeloAtendimento {
   tem_mesas: boolean;
+  /** Pede e retira no balcão, sem QR da mesa (sem mesas ou lugar com entrega "retirada"). */
+  balcao?: boolean;
   exige_qr: boolean;
   /** comanda = paga no fim; prepago = paga cada pedido na hora (sem mesas é sempre pré-pago). */
   pagamento: "comanda" | "prepago";

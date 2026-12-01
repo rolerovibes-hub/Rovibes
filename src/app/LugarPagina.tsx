@@ -656,10 +656,10 @@ function AbaDestaques({
       {destaques.length > 0 && (
         <section>
           <div className="mb-3 flex items-center justify-between px-4">
-            <h2 className="text-[17px] font-semibold">Os mais pedidos</h2>
-            <button onClick={() => irPara("cardapio")} className="text-sm font-semibold text-destaque">
-              Ver cardápio
-            </button>
+            <h2 className="text-[17px] font-semibold">Destaques do cardápio</h2>
+            <Link to={`/lugar/${lugar.id}/cardapio`} className="text-sm font-semibold text-destaque">
+              Ver cardápio completo
+            </Link>
           </div>
           <ul className="flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
             {destaques.map((i) => (
@@ -757,62 +757,35 @@ function AbaProgramacao({ eventos }: { eventos: EventoResumo[] }) {
   );
 }
 
-function AbaCardapio({ estab, categorias, itens }: { estab: string; categorias: Dados["categorias"]; itens: Dados["itens"] }) {
-  const grupos = agruparCardapio(categorias, itens);
-  const [filtro, setFiltro] = useState<string>("todos");
-  const visiveis = filtro === "todos" ? grupos : grupos.filter((g) => g.id === filtro);
+function AbaCardapio({ estab, itens }: { estab: string; categorias: Dados["categorias"]; itens: Dados["itens"] }) {
+  // Prévia: até 3 produtos (destaques primeiro). O resto fica no cardápio completo.
+  const previa = [...itens.filter((i) => i.destaque && !i.esgotado), ...itens.filter((i) => !i.destaque && !i.esgotado)].slice(0, 3);
   return (
-    <div>
-      {grupos.length > 1 && (
-        <div className="mb-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
-          {[{ id: "todos", nome: "Todos" }, ...grupos].map((g) => (
-            <button
-              key={g.id}
-              onClick={() => setFiltro(g.id)}
-              className={clsx("h-8 shrink-0 rounded-full border px-3.5 text-[13px] font-medium", filtro === g.id ? "border-marca bg-destaque-suave text-destaque" : "border-borda text-suave")}
-            >
-              {g.nome}
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="space-y-6 px-4">
-        {visiveis.map((g) => (
-          <section key={g.id}>
-            <h2 className="mb-2 text-[17px] font-semibold">{g.nome}</h2>
-            <ul className="space-y-2">
-              {g.itens.slice(0, filtro === "todos" ? 4 : undefined).map((i) => (
-                <li key={i.id} className={clsx("cartao flex items-center gap-3 p-2.5", i.esgotado && "opacity-60")}>
-                  {i.foto_url ? (
-                    <img src={i.foto_url} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" loading="lazy" />
-                  ) : (
-                    <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-elevado text-suave">
-                      <UtensilsCrossed className="h-5 w-5" />
-                    </span>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{i.nome}</p>
-                    {i.descricao && <p className="line-clamp-2 text-[13px] text-suave">{i.descricao}</p>}
-                    <p className="mt-0.5 text-sm">
-                      {i.preco != null && <span className="codigo font-semibold">{reais(i.preco)}</span>}
-                      {i.esgotado && <span className="ml-2 text-[12px] font-medium text-perigo">Esgotado</span>}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            {filtro === "todos" && g.itens.length > 4 && (
-              <button onClick={() => setFiltro(g.id)} className="botao mt-2 h-10 w-full rounded-full">
-                Ver mais {g.itens.length - 4}
-              </button>
-            )}
-          </section>
+    <div className="px-4">
+      <ul className="overflow-hidden rounded-2xl border border-borda bg-superficie">
+        {previa.map((i) => (
+          <li key={i.id} className="border-borda [&+&]:border-t">
+            <Link to={`/lugar/${estab}/cardapio`} className="flex items-center gap-3 p-3">
+              <span className="min-w-0 flex-1">
+                <b className="block truncate text-[14.5px] font-semibold">{i.nome}</b>
+                {i.descricao && <span className="line-clamp-1 text-[12.5px] text-suave">{i.descricao}</span>}
+                {i.preco != null && <span className="mt-0.5 block text-[14px] font-bold">{reais(i.preco)}</span>}
+              </span>
+              {i.foto_url ? (
+                <img src={i.foto_url} alt="" className="h-[68px] w-[68px] shrink-0 rounded-xl object-cover" loading="lazy" />
+              ) : (
+                <span className="flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-xl bg-elevado text-suave">
+                  <UtensilsCrossed className="h-5 w-5" />
+                </span>
+              )}
+            </Link>
+          </li>
         ))}
-        <Link to={`/lugar/${estab}/cardapio`} className="botao-principal h-11 w-full rounded-full">
-          <UtensilsCrossed className="h-4 w-4" />
-          Abrir cardápio completo
-        </Link>
-      </div>
+      </ul>
+      <Link to={`/lugar/${estab}/cardapio`} className="botao-principal mt-3 h-12 w-full rounded-2xl text-[15px]">
+        <UtensilsCrossed className="h-4 w-4" />
+        Ver cardápio completo{itens.length > previa.length ? ` · ${itens.length} itens` : ""}
+      </Link>
     </div>
   );
 }

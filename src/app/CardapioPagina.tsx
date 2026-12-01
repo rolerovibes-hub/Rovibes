@@ -51,6 +51,8 @@ function useOpcoes(estab: string) {
   return grupos;
 }
 
+const noBalcao = (m: ModeloAtendimento) => m.balcao ?? !m.tem_mesas;
+
 const chaveLinha = (item: string, opcoes: string[], obs: string) => (opcoes.length || obs.trim() ? `${item}#${[...opcoes].sort().join(",")}#${obs.trim()}` : item);
 
 /** Cardápio do App: página de vendas dos produtos do lugar. */
@@ -105,7 +107,7 @@ export function CardapioPagina() {
       guardarCarrinho(id, carrinho);
       return navegar(`/comanda/${modelo.minha_comanda}?pedir=1`);
     }
-    if (modelo && !modelo.tem_mesas) return void abrirComanda("abrir_pedido_balcao", { p_estab: id });
+    if (modelo && noBalcao(modelo)) return void abrirComanda("abrir_pedido_balcao", { p_estab: id });
     if (modelo && !modelo.exige_qr) return setEscolhendoMesa(true);
     guardarCarrinho(id, carrinho);
     setLendo(true);
@@ -130,11 +132,11 @@ export function CardapioPagina() {
 
   if (!dados) return <Carregando />;
   if (!dados.lugar) return <LugarNaoEncontrado />;
-  const podePedir = modelo !== undefined && grupos.length > 0;
+  const podePedir = !!modelo && grupos.length > 0;
   const linhas = Object.entries(carrinho);
   const qtdTotal = linhas.reduce((s, [, l]) => s + l.quantidade, 0);
   const valorTotal = linhas.reduce((s, [k, l]) => s + ((porId.get(l.item_id ?? k)?.preco ?? 0) + (l.extra ?? 0)) * l.quantidade, 0);
-  const contexto = modelo?.minha_comanda ? "Na sua comanda" : modelo && !modelo.tem_mesas ? "Retirada no balcão" : modelo && !modelo.exige_qr ? "Escolha a mesa ao pedir" : "Pedido pela mesa";
+  const contexto = modelo?.minha_comanda ? "Na sua comanda" : modelo && noBalcao(modelo) ? "Retirada no balcão" : modelo && !modelo.exige_qr ? "Escolha a mesa ao pedir" : "Pedido pela mesa";
 
   const filtrados = termo.trim().length >= 2 ? itens.filter((i) => `${i.nome} ${i.descricao ?? ""}`.toLowerCase().includes(termo.trim().toLowerCase())) : null;
   const abas = [...(temParaVoce ? [{ id: "para-voce", nome: "Para você" }] : []), ...grupos.map((g) => ({ id: g.id, nome: g.nome }))];
@@ -162,6 +164,10 @@ export function CardapioPagina() {
         voltar={() => navegar(-1)}
       />
 
+      {modelo === null && grupos.length > 0 && (
+        <p className="mx-4 mt-3 rounded-xl border border-borda bg-superficie px-3 py-2.5 text-[13px] text-suave">Este lugar ainda não recebe pedidos pelo App. Confira os produtos e peça no local.</p>
+      )}
+
       {grupos.length === 0 ? (
         <div className="px-6 py-20 text-center">
           <UtensilsCrossed className="mx-auto h-8 w-8 text-suave" />
@@ -188,7 +194,7 @@ export function CardapioPagina() {
               {destaques.length > 0 && (
                 <>
                   <Titulo icone={<Flame className="h-[17px] w-[17px]" />} texto="Destaques" />
-                  <div className="flex gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+                  <div className="flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
                     {destaques.map((i) => (
                       <CartaoDestaque key={i.id} item={i} promo={promoPorItem.get(i.id)} maisPedido={ranking[0]?.item_id === i.id} qtd={qtdDoItem(i.id)} podePedir={podePedir} abrir={() => setAberto(i)} mais={() => adicionarRapido(i)} />
                     ))}
@@ -306,20 +312,20 @@ export function CardapioPagina() {
             <p className="mt-2 text-[12px] text-suave">
               {modelo?.minha_comanda
                 ? "Vai para a sua comanda; você confirma (e escolhe cupom) na próxima tela."
-                : !modelo || modelo.exige_qr
-                  ? "Próximo passo: ler o QR code da mesa. Seu pedido fica guardado."
-                  : !modelo.tem_mesas
-                    ? "Próximo passo: confirmar e pagar (Pix ou cartão). Você retira no balcão."
+                : modelo && noBalcao(modelo)
+                  ? "Próximo passo: confirmar e pagar (Pix ou cartão). Você retira no balcão."
+                  : !modelo || modelo.exige_qr
+                    ? "Próximo passo: ler o QR code da mesa. Seu pedido fica guardado."
                     : "Próximo passo: escolher a sua mesa."}
             </p>
             <button className="botao-principal mt-3 h-12 w-full rounded-2xl text-[15px]" disabled={qtdTotal === 0 || abrindo} onClick={finalizar}>
-              {modelo?.minha_comanda ? "Continuar na comanda" : !modelo || modelo.exige_qr ? "Ler o QR da mesa" : !modelo.tem_mesas ? "Continuar para o pagamento" : "Escolher a mesa"}
+              {modelo?.minha_comanda ? "Continuar na comanda" : modelo && noBalcao(modelo) ? "Continuar para o pagamento" : !modelo || modelo.exige_qr ? "Ler o QR da mesa" : "Escolher a mesa"}
             </button>
           </div>
         </div>
       )}
 
-      {podePedir && qtdTotal === 0 && modelo && !modelo.minha_comanda && modelo.tem_mesas && modelo.exige_qr && (
+      {podePedir && qtdTotal === 0 && modelo && !modelo.minha_comanda && !noBalcao(modelo) && modelo.exige_qr && (
         <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl px-3 pb-3">
           <button className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-borda bg-superficie text-[14.5px] font-semibold shadow-lg" onClick={() => setLendo(true)}>
             <ScanLine className="h-5 w-5 text-destaque" />
@@ -528,27 +534,30 @@ function CartaoDestaque({
   abrir: () => void;
   mais: () => void;
 }) {
-  const selo = seloPromo(promo) ?? (maisPedido ? "Mais pedido" : null);
+  const selo = seloPromo(promo) ?? (maisPedido ? "Mais pedido" : "Destaque");
   return (
-    <div className="w-[152px] shrink-0">
-      <div className="relative">
-        <button onClick={abrir} className="block w-full" aria-label={item.nome}>
-          <Foto url={item.foto_url} className="h-[176px] w-full rounded-2xl" />
-          <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 rounded-b-2xl bg-gradient-to-t from-black/50 to-transparent" />
-        </button>
-        {selo && (
-          <span className={clsx("absolute left-2 top-2 rounded-lg border border-white/15 px-2 py-1 text-[10.5px] font-bold text-white backdrop-blur", promo ? "bg-rose-700" : "bg-black/60")}>{selo}</span>
+    <div className="relative h-[300px] w-[78%] max-w-[320px] shrink-0 snap-start overflow-hidden rounded-[22px] bg-elevado">
+      <button onClick={abrir} className="absolute inset-0" aria-label={item.nome}>
+        {item.foto_url ? (
+          <img src={item.foto_url} alt="" loading="lazy" className="h-full w-full object-cover" />
+        ) : (
+          <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#4c1d95] to-[#1e1b4b] text-white/60">
+            <UtensilsCrossed className="h-10 w-10" />
+          </span>
         )}
-        {podePedir && !item.esgotado && (
-          <button onClick={mais} className="absolute bottom-2 right-2 flex h-8 min-w-8 items-center justify-center rounded-[10px] bg-white px-1.5 text-[#4c1d95] shadow" aria-label={`Adicionar ${item.nome}`}>
-            {qtd > 0 ? <span className="text-[13px] font-extrabold">{qtd}</span> : <Plus className="h-[18px] w-[18px]" strokeWidth={2.6} />}
-          </button>
-        )}
-      </div>
-      <button onClick={abrir} className="mt-2 block w-full text-left">
-        <b className="block truncate text-[13.5px] font-semibold">{item.nome}</b>
-        <span className="text-[13.5px] font-bold">{item.preco != null ? reais(item.preco) : "Consulte"}</span>
+        <span className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
       </button>
+      <span className={clsx("absolute left-3 top-3 rounded-lg border border-white/15 px-2 py-1 text-[11px] font-bold text-white backdrop-blur", promo ? "bg-rose-700/90" : "bg-black/50")}>{selo}</span>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 p-4 text-white">
+        <b className="block text-[18px] font-bold leading-tight">{item.nome}</b>
+        {item.descricao && <span className="mt-1 line-clamp-2 block pr-12 text-[12.5px] leading-snug text-white/75">{item.descricao}</span>}
+        <span className="mt-2 block text-[17px] font-extrabold">{item.preco != null ? reais(item.preco) : "Consulte"}</span>
+      </div>
+      {podePedir && !item.esgotado && (
+        <button onClick={mais} className="absolute bottom-4 right-4 flex h-11 min-w-11 items-center justify-center rounded-[14px] bg-white px-2 text-[#4c1d95] shadow-lg" aria-label={`Adicionar ${item.nome}`}>
+          {qtd > 0 ? <span className="text-[15px] font-extrabold">{qtd}</span> : <Plus className="h-5 w-5" strokeWidth={2.6} />}
+        </button>
+      )}
     </div>
   );
 }
