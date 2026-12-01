@@ -664,6 +664,7 @@ function AbaDestaques({
           <ul className="flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
             {destaques.map((i) => (
               <li key={i.id} className="cartao w-36 shrink-0 overflow-hidden">
+                <Link to={`/lugar/${lugar.id}/cardapio?item=${i.id}`} className="block">
                 {i.foto_url ? (
                   <img src={i.foto_url} alt="" className="aspect-square w-full object-cover" loading="lazy" />
                 ) : (
@@ -675,6 +676,7 @@ function AbaDestaques({
                   <p className="truncate text-sm font-medium">{i.nome}</p>
                   {i.preco != null && <p className="codigo mt-0.5 text-sm text-destaque">{reais(i.preco)}</p>}
                 </div>
+                </Link>
               </li>
             ))}
           </ul>
@@ -765,7 +767,7 @@ function AbaCardapio({ estab, itens }: { estab: string; categorias: Dados["categ
       <ul className="overflow-hidden rounded-2xl border border-borda bg-superficie">
         {previa.map((i) => (
           <li key={i.id} className="border-borda [&+&]:border-t">
-            <Link to={`/lugar/${estab}/cardapio`} className="flex items-center gap-3 p-3">
+            <Link to={`/lugar/${estab}/cardapio?item=${i.id}`} className="flex items-center gap-3 p-3">
               <span className="min-w-0 flex-1">
                 <b className="block truncate text-[14.5px] font-semibold">{i.nome}</b>
                 {i.descricao && <span className="line-clamp-1 text-[12.5px] text-suave">{i.descricao}</span>}

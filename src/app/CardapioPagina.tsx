@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
 import { Armchair, ArrowLeft, ChevronRight, Flame, Minus, PencilLine, Plus, ReceiptText, ScanLine, Search, Tag, TrendingUp, UtensilsCrossed, X } from "lucide-react";
 import { reais } from "@/components/Formulario";
@@ -138,6 +138,18 @@ export function CardapioPagina() {
       });
   }, [dados, promoCard]);
   const porId = useMemo(() => new Map(itens.map((i) => [i.id, i])), [itens]);
+  // Vindo de um produto do perfil do lugar (?item=): já abre o detalhe dele.
+  const [busca, setBusca] = useSearchParams();
+  const itemPedido = busca.get("item");
+  useEffect(() => {
+    if (!itemPedido) return;
+    const i = porId.get(itemPedido);
+    if (!i) return;
+    setAberto(i);
+    busca.delete("item");
+    setBusca(busca, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemPedido, porId]);
   const grupos = useMemo(() => (dados ? agruparCardapio(dados.categorias, itens) : []), [dados, itens]);
   const emDestaque = new Set(promoCard.ativas.filter((p) => p.destaque).flatMap((p) => (p.item_combo_id ? [p.item_combo_id] : p.itens.map((x) => x.item_id))));
   const destaques = itens.filter((i) => (i.destaque || emDestaque.has(i.id)) && i.preco != null);
