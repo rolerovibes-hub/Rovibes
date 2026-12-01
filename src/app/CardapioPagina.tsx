@@ -844,12 +844,10 @@ function Banners({
         ))}
       </div>
       {cartoes.length > 1 && (
-        <div className="mt-3 flex justify-center">
-          <div className="flex items-center gap-[7px] rounded-full border border-borda bg-superficie px-2.5 py-1.5">
-            {cartoes.map((c, n) => (
-              <span key={c.id} className={clsx("h-2 rounded-full transition-all", n === atual ? "w-[22px] bg-marca" : "w-2 bg-texto/25")} />
-            ))}
-          </div>
+        <div className="mt-3 flex justify-center gap-[7px]">
+          {cartoes.map((c, n) => (
+            <span key={c.id} className={clsx("h-2 rounded-full transition-all", n === atual ? "w-6 bg-marca" : "w-2 bg-texto/25")} />
+          ))}
         </div>
       )}
     </div>
