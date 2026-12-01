@@ -58,8 +58,8 @@ begin
 
   delete from public.promocao_itens where promocao_id = v_id;
   insert into public.promocao_itens (promocao_id, estabelecimento_id, item_id, quantidade, preco)
-  select v_id, p_estab, (x->>'item_id')::uuid, greatest(1, least(20, coalesce((x->>'quantidade')::int, 1))), nullif(x->>'preco', '')::numeric
-    from jsonb_array_elements(p->'itens') x;
+  select v_id, p_estab, (e->>'item_id')::uuid, greatest(1, least(20, coalesce((e->>'quantidade')::int, 1))), nullif(e->>'preco', '')::numeric
+    from jsonb_array_elements(p->'itens') as t(e);
 
   -- Combo vira um item do cardápio, na categoria "Combos".
   if v_mod = 'combo' then
