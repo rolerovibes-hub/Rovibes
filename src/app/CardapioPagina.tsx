@@ -228,13 +228,9 @@ export function CardapioPagina() {
   const temOpcoes = (item: string) => (opcoes.get(item)?.length ?? 0) > 0;
   // "+" rápido: item sem opções entra direto; com opções, abre o detalhe para escolher.
   const adicionarRapido = (i: ItemVenda) => {
-    if (temOpcoes(i.id) || (i.leve && qtdDoItem(i.id) === 0)) return setAberto(i);
-    const novo = qtdDoItem(i.id) === 0;
+    if (temOpcoes(i.id)) return setAberto(i);
+    setUltimo(i.id);
     mudarLinha(i.id, 1);
-    if (novo) {
-      setUltimo(i.id);
-      setCheckout(true);
-    }
   };
 
   if (!dados) return <Carregando />;
