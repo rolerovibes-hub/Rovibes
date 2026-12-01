@@ -58,29 +58,57 @@ const CAMPOS_EVENTO =
 export const nomesVibes = (l: Lugar) => l.vibes.map((v) => v.vibe?.nome).filter((n): n is string => !!n);
 
 /** Lugares aprovados e eventos publicados a partir de agora (com folga de 6 h para os que já começaram). */
+/**
+ * Lugares e eventos da vitrine. Várias telas usam ao mesmo tempo (Pesquisar, Feed, Mapa...):
+ * guardamos o resultado por 2 minutos para não baixar os mesmos 300 lugares a cada troca de aba.
+ */
+type Vitrine = { lugares: Lugar[]; eventos: EventoResumo[]; erro: boolean };
+let vitrineGuardada: { em: number; dados: Vitrine } | null = null;
+let vitrineBuscando: Promise<Vitrine> | null = null;
+const VALIDADE_VITRINE = 2 * 60 * 1000;
+
+function carregarVitrine(): Promise<Vitrine> {
+  if (vitrineGuardada && Date.now() - vitrineGuardada.em < VALIDADE_VITRINE) return Promise.resolve(vitrineGuardada.dados);
+  if (vitrineBuscando) return vitrineBuscando;
+  const desde = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
+  vitrineBuscando = Promise.all([
+    supabase.from("estabelecimentos").select(CAMPOS_LUGAR).eq("situacao", "aprovado").order("nome").limit(300),
+    supabase.from("eventos").select(CAMPOS_EVENTO).eq("situacao", "publicado").gte("inicio", desde).order("inicio").limit(60),
+  ])
+    .then(([l, e]) => {
+      const dados: Vitrine = {
+        erro: !!(l.error || e.error),
+        lugares: (l.data ?? []) as unknown as Lugar[],
+        eventos: ((e.data ?? []) as unknown as EventoResumo[]).filter((x) => x.estabelecimento),
+      };
+      if (!dados.erro) vitrineGuardada = { em: Date.now(), dados };
+      return dados;
+    })
+    .finally(() => {
+      vitrineBuscando = null;
+    });
+  return vitrineBuscando;
+}
+
+/** Esquece a vitrine guardada (ex.: depois de puxar para atualizar). */
+export function renovarVitrine() {
+  vitrineGuardada = null;
+}
+
 export function useVitrine() {
-  const [lugares, setLugares] = useState<Lugar[]>([]);
-  const [eventos, setEventos] = useState<EventoResumo[]>([]);
-  const [carregando, setCarregando] = useState(true);
+  const guardada = vitrineGuardada && Date.now() - vitrineGuardada.em < VALIDADE_VITRINE ? vitrineGuardada.dados : null;
+  const [lugares, setLugares] = useState<Lugar[]>(guardada?.lugares ?? []);
+  const [eventos, setEventos] = useState<EventoResumo[]>(guardada?.eventos ?? []);
+  const [carregando, setCarregando] = useState(!guardada);
   const [erro, setErro] = useState(false);
 
   useEffect(() => {
     let ativo = true;
-    const desde = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
-    Promise.all([
-      supabase.from("estabelecimentos").select(CAMPOS_LUGAR).eq("situacao", "aprovado").order("nome").limit(300),
-      supabase
-        .from("eventos")
-        .select(CAMPOS_EVENTO)
-        .eq("situacao", "publicado")
-        .gte("inicio", desde)
-        .order("inicio")
-        .limit(60),
-    ]).then(([l, e]) => {
+    void carregarVitrine().then((d) => {
       if (!ativo) return;
-      setErro(!!(l.error || e.error));
-      setLugares((l.data ?? []) as unknown as Lugar[]);
-      setEventos(((e.data ?? []) as unknown as EventoResumo[]).filter((x) => x.estabelecimento));
+      setErro(d.erro);
+      setLugares(d.lugares);
+      setEventos(d.eventos);
       setCarregando(false);
     });
     return () => {
