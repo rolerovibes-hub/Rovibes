@@ -370,7 +370,6 @@ export function CardapioPagina() {
             mudarLinha(chave, qtd, { observacao: obs.trim(), item_id: aberto.id, opcoes: ops, extra, rotulo });
             setUltimo(aberto.id);
             setAberto(null);
-            setCheckout(true);
           }}
           adicionarJunto={(i) => (temOpcoes(i.id) ? setAberto(i) : mudarLinha(i.id, 1))}
           qtdJunto={qtdDoItem}
