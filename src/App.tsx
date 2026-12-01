@@ -4,23 +4,24 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { AppLayout } from "./app/AppLayout";
 import { Descobrir } from "./app/Descobrir";
 import { Feed } from "./app/Feed";
-import { Chats } from "./app/Chats";
-import { Perfil } from "./app/Perfil";
 import { Entrar } from "./Entrar";
-import { PrimeiraVibe } from "./app/PrimeiraVibe";
-import { LugarPagina } from "./app/LugarPagina";
-import { EventoPagina } from "./app/EventoPagina";
-import { PublicacaoPagina } from "./app/PublicacaoPagina";
-import { VibeCut } from "./app/VibeCut";
-import { Notificacoes } from "./app/Notificacoes";
-import { ListaConexoes, PessoaPagina } from "./app/PessoaPagina";
-import { ConversaPagina } from "./app/ConversaPagina";
 import { LinksDoApp } from "./components/LinksDoApp";
 import { BotaoVoltarAparelho } from "./components/BotaoVoltarAparelho";
 import { GuardaSessao } from "./components/GuardaSessao";
 import { PuxarParaAtualizar } from "./components/PuxarParaAtualizar";
 
 // Telas carregadas só quando abertas (o app abre mais rápido): Business, Gestão, equipe e telas menos usadas.
+const Chats = lazy(() => import("./app/Chats").then((m) => ({ default: m.Chats })));
+const Perfil = lazy(() => import("./app/Perfil").then((m) => ({ default: m.Perfil })));
+const PrimeiraVibe = lazy(() => import("./app/PrimeiraVibe").then((m) => ({ default: m.PrimeiraVibe })));
+const LugarPagina = lazy(() => import("./app/LugarPagina").then((m) => ({ default: m.LugarPagina })));
+const EventoPagina = lazy(() => import("./app/EventoPagina").then((m) => ({ default: m.EventoPagina })));
+const PublicacaoPagina = lazy(() => import("./app/PublicacaoPagina").then((m) => ({ default: m.PublicacaoPagina })));
+const VibeCut = lazy(() => import("./app/VibeCut").then((m) => ({ default: m.VibeCut })));
+const Notificacoes = lazy(() => import("./app/Notificacoes").then((m) => ({ default: m.Notificacoes })));
+const ConversaPagina = lazy(() => import("./app/ConversaPagina").then((m) => ({ default: m.ConversaPagina })));
+const PessoaPagina = lazy(() => import("./app/PessoaPagina").then((m) => ({ default: m.PessoaPagina })));
+const ListaConexoes = lazy(() => import("./app/PessoaPagina").then((m) => ({ default: m.ListaConexoes })));
 const CadastrarEstabelecimento = lazy(() => import("./business/CadastrarEstabelecimento").then((m) => ({ default: m.CadastrarEstabelecimento })));
 const BusinessLayout = lazy(() => import("./business/BusinessLayout").then((m) => ({ default: m.BusinessLayout })));
 const AreaDeTrabalho = lazy(() => import("./business/AreaDeTrabalho").then((m) => ({ default: m.AreaDeTrabalho })));
@@ -83,32 +84,32 @@ export default function App() {
         <Route path="pesquisar" element={<Descobrir />} />
         <Route path="mapa" element={carregar(<Mapa />)} />
         <Route path="feed" element={<Navigate to="/" replace />} />
-        <Route path="notificacoes" element={<Notificacoes />} />
+        <Route path="notificacoes" element={carregar(<Notificacoes />)} />
         <Route path="retirada" element={carregar(<Retirada />)} />
         <Route path="recebimentos" element={carregar(<Recebimentos />)} />
-        <Route path="chats" element={<Chats />} />
-        <Route path="chat/:id" element={<ConversaPagina />} />
+        <Route path="chats" element={carregar(<Chats />)} />
+        <Route path="chat/:id" element={carregar(<ConversaPagina />)} />
         <Route path="ao-vivo/:estab" element={carregar(<AoVivoPagina />)} />
         <Route path="promoter" element={carregar(<AreaPromoter />)} />
         <Route path="lista/:id" element={carregar(<ListaPagina />)} />
         <Route path="privacidade" element={carregar(<Privacidade />)} />
-        <Route path="perfil" element={<Perfil />} />
-        <Route path="lugar/:id" element={<LugarPagina />} />
+        <Route path="perfil" element={carregar(<Perfil />)} />
+        <Route path="lugar/:id" element={carregar(<LugarPagina />)} />
         <Route path="lugar/:id/cardapio" element={carregar(<CardapioPagina />)} />
         <Route path="lugar/:id/role" element={carregar(<MarcarRole />)} />
-        <Route path="primeira-vibe" element={<PrimeiraVibe />} />
+        <Route path="primeira-vibe" element={carregar(<PrimeiraVibe />)} />
         <Route path="eventos/novo" element={carregar(<CriarEventoPessoa />)} />
         <Route path="eventos/meus" element={carregar(<MeusEventosPessoa />)} />
         <Route path="eventos/:id/editar" element={carregar(<CriarEventoPessoa />)} />
         <Route path="evento-pessoa/:id" element={carregar(<EventoPessoaPagina />)} />
-        <Route path="evento/:id" element={<EventoPagina />} />
-        <Route path="publicacao/:tipo/:id" element={<PublicacaoPagina />} />
-        <Route path="vibecut" element={<VibeCut />} />
+        <Route path="evento/:id" element={carregar(<EventoPagina />)} />
+        <Route path="publicacao/:tipo/:id" element={carregar(<PublicacaoPagina />)} />
+        <Route path="vibecut" element={carregar(<VibeCut />)} />
         <Route path="carteira" element={carregar(<Carteira />)} />
         <Route path="mesa/:codigo" element={carregar(<MesaPagina />)} />
         <Route path="comanda/:id" element={carregar(<ComandaPagina />)} />
-        <Route path="p/:usuario" element={<PessoaPagina />} />
-        <Route path="p/:usuario/:tipo" element={<ListaConexoes />} />
+        <Route path="p/:usuario" element={carregar(<PessoaPagina />)} />
+        <Route path="p/:usuario/:tipo" element={carregar(<ListaConexoes />)} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
