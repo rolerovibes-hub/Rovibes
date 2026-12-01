@@ -12,7 +12,7 @@ import { BotaoBrindar } from "@/components/Brindar";
 import { FolhaComentarios } from "@/components/Comentarios";
 import { QuemBrindou } from "@/components/QuemBrindou";
 import { alternarCurtida, tempoAtras } from "./conteudo";
-import { Navegacao } from "./Navegacao";
+import { Navegacao } from "@/components/MapaLeve";
 import { ProgressoVideo } from "@/components/ProgressoVideo";
 import { NovoStory } from "./NovoStory";
 

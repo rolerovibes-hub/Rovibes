@@ -1,17 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import clsx from "clsx";
-import L from "leaflet";
-import { Marker } from "react-leaflet";
 import { CalendarClock, ChevronRight, LocateFixed, MapPin, Navigation, Radio, X } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { EscolherLugar } from "@/components/EscolherLugar";
-import { MapaBase, PinMapa } from "@/components/MapaBase";
 import { mensagemDeErro, supabase } from "@/lib/supabase";
 import { NOME_RESPOSTA, Plano, quandoPlano, RespostaPlano, rpcPlano } from "@/lib/chat";
 import { pedirLocalizacao, useVitrine } from "./dados";
 import { tempoAtras } from "./conteudo";
-import { Navegacao } from "./Navegacao";
+import { Navegacao } from "@/components/MapaLeve";
+
+const MapaPlano = lazy(() => import("./MapaPlano"));
 import { seVisivel } from "@/lib/visivel";
 
 export interface LocalPessoa {
@@ -74,17 +73,6 @@ export function useLocalizacao(conversa: string, eu: string, ativo: boolean) {
   };
   return { locais, meu, compartilhar, parar };
 }
-
-const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const iconePessoa = (nome: string, foto: string | null) =>
-  L.divIcon({
-    className: "",
-    html: foto
-      ? `<img loading="lazy" src="${esc(foto)}" alt="" style="width:36px;height:36px;border-radius:9999px;border:3px solid white;object-fit:cover;box-shadow:0 2px 6px rgba(0,0,0,.35)" />`
-      : `<span style="display:flex;width:36px;height:36px;border-radius:9999px;border:3px solid white;background:#6D28D9;color:white;font:600 14px sans-serif;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.35)">${esc((nome[0] ?? "?").toUpperCase())}</span>`,
-    iconSize: [36, 36],
-    iconAnchor: [18, 18],
-  });
 
 const ROTULO = { aberto: "Ideia de rolê", confirmado: "Plano confirmado", cancelado: "Plano cancelado" } as const;
 
@@ -357,12 +345,9 @@ export function FolhaPlano({
           )}
           {verMapa && (ponto || locais[0]) && (
             <div className="overflow-hidden rounded-xl">
-              <MapaBase centro={ponto ?? [locais[0].latitude, locais[0].longitude]} zoom={14} className="h-56 w-full">
-                {ponto && <PinMapa posicao={ponto} tamanho="grande" titulo={plano.local_nome ?? undefined} />}
-                {locais.map((l) => (
-                  <Marker key={l.usuario_id} position={[l.latitude, l.longitude]} icon={iconePessoa(l.nome, l.foto_url)} title={l.nome} />
-                ))}
-              </MapaBase>
+              <Suspense fallback={<div className="h-56 w-full bg-elevado" />}>
+                <MapaPlano centro={ponto ?? [locais[0].latitude, locais[0].longitude]} ponto={ponto} titulo={plano.local_nome ?? undefined} locais={locais} />
+              </Suspense>
               {locais.length > 0 && (
                 <ul className="bg-elevado text-[13px]">
                   {locais.map((l) => (

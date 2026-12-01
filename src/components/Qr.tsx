@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
-import jsQR from "jsqr";
 import { CameraOff } from "lucide-react";
 
 const PIN_QR = "/marca/rovibes-pin-qr.svg";
@@ -83,11 +82,22 @@ export function LeitorQr({ aoLer }: { aoLer: (texto: string) => void }) {
     let parado = false;
     const tela = document.createElement("canvas");
     const ctx = tela.getContext("2d", { willReadFrequently: true });
+    // O leitor de QR só é baixado quando a câmera abre (não pesa a abertura do app).
+    let jsQR: typeof import("jsqr").default | null = null;
+    void import("jsqr").then((m) => (jsQR = m.default));
+    let ultimaLeitura = 0;
 
     const ler = () => {
       if (parado) return;
       const v = video.current;
-      if (v && ctx && v.readyState >= 2 && v.videoWidth) {
+      // Lê ~7 vezes por segundo (antes era a cada quadro: esquentava o celular e deixava tudo lento).
+      const agoraMs = performance.now();
+      if (agoraMs - ultimaLeitura < 140) {
+        quadro = requestAnimationFrame(ler);
+        return;
+      }
+      ultimaLeitura = agoraMs;
+      if (v && ctx && jsQR && v.readyState >= 2 && v.videoWidth) {
         const escala = Math.min(1, 640 / v.videoWidth);
         tela.width = Math.round(v.videoWidth * escala);
         tela.height = Math.round(v.videoHeight * escala);
@@ -129,6 +139,7 @@ export function LeitorQr({ aoLer }: { aoLer: (texto: string) => void }) {
       parado = true;
       cancelAnimationFrame(quadro);
       fluxo?.getTracks().forEach((t) => t.stop());
+      tela.width = tela.height = 0;
     };
   }, []);
 

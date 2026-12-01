@@ -6,7 +6,7 @@ import { useSessao } from "@/lib/sessao";
 import { FolhaComentarios } from "@/components/Comentarios";
 import { QuemBrindou } from "@/components/QuemBrindou";
 import { alternarCurtida } from "./conteudo";
-import { Navegacao } from "./Navegacao";
+import { Navegacao } from "@/components/MapaLeve";
 import { Corte, FolhaTrilha, irParaProximo, Video } from "./VibeCut";
 
 /**

@@ -5,7 +5,7 @@ import clsx from "clsx";
 import { ArrowLeft, AtSign, Bookmark, CalendarDays, ChevronDown, ChevronRight, Clock, Copy, LogOut, MapPin, MapPinned, MoreHorizontal, Navigation, PartyPopper, Phone, Play, Store, UtensilsCrossed, X } from "lucide-react";
 import { abrirConversaEstab } from "@/lib/chat";
 import { Carregando } from "@/components/Carregando";
-import { MapaBase, PinMapa } from "@/components/MapaBase";
+import { MapaPonto, Navegacao } from "@/components/MapaLeve";
 import { reais } from "@/components/Formulario";
 import { abertoAgora, DIAS, hhmm, resumoHorario } from "@/lib/horarios";
 import { agruparCardapio, buscarLugar, distanciaKm, ehHoje, EventoResumo, km, nomesVibes, quando } from "./dados";
@@ -17,7 +17,6 @@ import { useSessao } from "@/lib/sessao";
 import { mensagemDeErro, supabase } from "@/lib/supabase";
 import { NotaCompacta, SecaoAvaliacoes } from "./Avaliacoes";
 import { BeneficiosLugar } from "./BeneficiosLugar";
-import { Navegacao } from "./Navegacao";
 import { ListasPresenca } from "@/components/ListasPresenca";
 import { CompartilharNoChat } from "@/components/CompartilharNoChat";
 import { FotoAmpliada } from "@/components/FotoAmpliada";
@@ -719,9 +718,7 @@ function AbaDestaques({
           )}
           {ponto && (
             <div className="h-40 overflow-hidden">
-              <MapaBase centro={ponto} zoom={16} className="h-full w-full">
-                <PinMapa posicao={ponto} tamanho="grande" titulo={lugar.nome} />
-              </MapaBase>
+              <MapaPonto centro={ponto} zoom={16} titulo={lugar.nome} className="h-full w-full" />
             </div>
           )}
         </div>

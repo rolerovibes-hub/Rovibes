@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, NavLink, useLocation, useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { Armchair, Bell, ChevronRight, Clapperboard, Home, Map, MoreVertical, PlusSquare, Search, UserRound, X } from "lucide-react";
-import { LeitorQr } from "@/components/Qr";
+import { LeitorQr } from "@/components/MapaLeve";
 import { codigoDaMesa } from "@/lib/salao";
 import { Marca } from "@/components/Marca";
 import { Carregando } from "@/components/Carregando";
