@@ -24,6 +24,16 @@ function comLimite(promessa, ms) {
   });
 }
 
+// A cada publicação do app entram arquivos novos em /assets/ e os antigos ficavam para sempre no aparelho.
+// Mantém só os mais recentes (os antigos saem primeiro), para não encher a memória do celular.
+const MAX_ARQUIVOS_APP = 120;
+async function aparar() {
+  const cache = await caches.open(CACHE_APP);
+  const chaves = (await cache.keys()).filter((r) => new URL(r.url).pathname.startsWith("/assets/"));
+  const sobra = chaves.length - MAX_ARQUIVOS_APP;
+  for (let i = 0; i < sobra; i++) await cache.delete(chaves[i]);
+}
+
 self.addEventListener("fetch", (evento) => {
   const req = evento.request;
   if (req.method !== "GET") return;
@@ -57,7 +67,7 @@ self.addEventListener("fetch", (evento) => {
         const guardado = await cache.match(req);
         if (guardado) return guardado;
         const r = await fetch(req);
-        if (r.ok && !(r.headers.get("content-type") || "").includes("text/html")) cache.put(req, r.clone());
+        if (r.ok && !(r.headers.get("content-type") || "").includes("text/html")) cache.put(req, r.clone()).then(aparar).catch(() => undefined);
         return r;
       }),
     );
