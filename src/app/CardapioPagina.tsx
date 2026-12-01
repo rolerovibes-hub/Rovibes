@@ -188,13 +188,17 @@ export function CardapioPagina() {
       ) : (
         <>
           {temParaVoce && (
-            <section id="sec-para-voce" data-aba="para-voce" className="scroll-mt-32 pt-3">
+            <section id="sec-para-voce" data-aba="para-voce" className="scroll-mt-28 pt-3">
               {promocoes.length > 0 && <Banners promocoes={promocoes} porId={porId} pegar={(p) => void pegarCupom(p)} abrir={(i) => setAberto(i)} />}
               {aviso && <p className="mx-4 mt-2 rounded-xl bg-elevado px-3 py-2 text-[13px]">{aviso}</p>}
               {destaques.length > 0 && (
                 <>
-                  <Titulo icone={<Flame className="h-[17px] w-[17px]" />} texto="Destaques" />
-                  <div className="flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+                  <Titulo
+                    icone={<Flame className="h-[17px] w-[17px]" />}
+                    texto="Destaques"
+                    verTodos={grupos[0] ? () => document.getElementById(`sec-${grupos[0].id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }) : undefined}
+                  />
+                  <div className="flex gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
                     {destaques.map((i) => (
                       <CartaoDestaque key={i.id} item={i} promo={promoPorItem.get(i.id)} maisPedido={ranking[0]?.item_id === i.id} qtd={qtdDoItem(i.id)} podePedir={podePedir} abrir={() => setAberto(i)} mais={() => adicionarRapido(i)} />
                     ))}
@@ -231,9 +235,9 @@ export function CardapioPagina() {
           )}
 
           {grupos.map((g) => (
-            <section key={g.id} id={`sec-${g.id}`} data-aba={g.id} className="scroll-mt-32 pt-2">
+            <section key={g.id} id={`sec-${g.id}`} data-aba={g.id} className="scroll-mt-28 pt-2">
               <div className="flex items-center justify-between px-4 pb-1 pt-5">
-                <h2 className="text-[17px] font-bold">{g.nome}</h2>
+                <h2 className="text-[16px] font-bold">{g.nome}</h2>
                 <span className="text-[12.5px] text-suave">
                   {g.itens.length} {g.itens.length === 1 ? "item" : "itens"}
                 </span>
@@ -432,7 +436,7 @@ function Cabecalho({
   };
 
   return (
-    <div className="sticky top-14 z-20 bg-fundo/95 backdrop-blur">
+    <div className="sticky top-0 z-20 bg-fundo/95 pt-[env(safe-area-inset-top)] backdrop-blur">
       <div className="flex items-center gap-3 px-4 py-2.5">
         {buscando ? (
           <>
@@ -482,12 +486,19 @@ function Cabecalho({
   );
 }
 
-function Titulo({ icone, texto }: { icone: React.ReactNode; texto: string }) {
+function Titulo({ icone, texto, verTodos }: { icone: React.ReactNode; texto: string; verTodos?: () => void }) {
   return (
-    <h2 className="flex items-center gap-2 px-4 pb-2.5 pt-5 text-[16px] font-bold">
-      <span className="text-destaque">{icone}</span>
-      {texto}
-    </h2>
+    <div className="flex items-center justify-between px-4 pb-2.5 pt-5">
+      <h2 className="flex items-center gap-2 text-[16px] font-bold">
+        <span className="text-destaque">{icone}</span>
+        {texto}
+      </h2>
+      {verTodos && (
+        <button onClick={verTodos} className="text-[12.5px] font-semibold text-destaque">
+          Ver todos
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -534,30 +545,35 @@ function CartaoDestaque({
   abrir: () => void;
   mais: () => void;
 }) {
-  const selo = seloPromo(promo) ?? (maisPedido ? "Mais pedido" : "Destaque");
+  const selo = seloPromo(promo) ?? (maisPedido ? "Mais pedido" : null);
   return (
-    <div className="relative h-[300px] w-[78%] max-w-[320px] shrink-0 snap-start overflow-hidden rounded-[22px] bg-elevado">
-      <button onClick={abrir} className="absolute inset-0" aria-label={item.nome}>
-        {item.foto_url ? (
-          <img src={item.foto_url} alt="" loading="lazy" className="h-full w-full object-cover" />
-        ) : (
-          <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#4c1d95] to-[#1e1b4b] text-white/60">
-            <UtensilsCrossed className="h-10 w-10" />
+    <div className="w-[152px] shrink-0">
+      <div className="relative h-[176px] overflow-hidden rounded-2xl bg-elevado">
+        <button onClick={abrir} className="absolute inset-0" aria-label={item.nome}>
+          {item.foto_url ? (
+            <img src={item.foto_url} alt="" loading="lazy" className="h-full w-full object-cover" />
+          ) : (
+            <span className="flex h-full w-full items-center justify-center text-suave">
+              <UtensilsCrossed className="h-7 w-7" />
+            </span>
+          )}
+          <span className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/60 to-transparent" />
+        </button>
+        {selo && (
+          <span className={clsx("absolute left-2 top-2 rounded-lg border border-white/15 px-2 py-1 text-[10.5px] font-bold tracking-wide text-white backdrop-blur", promo ? "bg-rose-700" : "bg-black/60")}>
+            {selo}
           </span>
         )}
-        <span className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-      </button>
-      <span className={clsx("absolute left-3 top-3 rounded-lg border border-white/15 px-2 py-1 text-[11px] font-bold text-white backdrop-blur", promo ? "bg-rose-700/90" : "bg-black/50")}>{selo}</span>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 p-4 text-white">
-        <b className="block text-[18px] font-bold leading-tight">{item.nome}</b>
-        {item.descricao && <span className="mt-1 line-clamp-2 block pr-12 text-[12.5px] leading-snug text-white/75">{item.descricao}</span>}
-        <span className="mt-2 block text-[17px] font-extrabold">{item.preco != null ? reais(item.preco) : "Consulte"}</span>
+        {podePedir && !item.esgotado && (
+          <button onClick={mais} className="absolute bottom-2 right-2 flex h-8 min-w-8 items-center justify-center rounded-[10px] bg-white px-1.5 text-[#4c1d95] shadow-[0_2px_8px_rgb(0_0_0/0.25)]" aria-label={`Adicionar ${item.nome}`}>
+            {qtd > 0 ? <span className="text-[13px] font-extrabold">{qtd}</span> : <Plus className="h-[18px] w-[18px]" strokeWidth={2.4} />}
+          </button>
+        )}
       </div>
-      {podePedir && !item.esgotado && (
-        <button onClick={mais} className="absolute bottom-4 right-4 flex h-11 min-w-11 items-center justify-center rounded-[14px] bg-white px-2 text-[#4c1d95] shadow-lg" aria-label={`Adicionar ${item.nome}`}>
-          {qtd > 0 ? <span className="text-[15px] font-extrabold">{qtd}</span> : <Plus className="h-5 w-5" strokeWidth={2.6} />}
-        </button>
-      )}
+      <button onClick={abrir} className="mt-2 block w-full text-left">
+        <b className="block truncate text-[13.5px] font-semibold">{item.nome}</b>
+        <span className="text-[13.5px] font-bold">{item.preco != null ? reais(item.preco) : "Consulte"}</span>
+      </button>
     </div>
   );
 }

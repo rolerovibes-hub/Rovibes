@@ -75,6 +75,8 @@ function Estrutura() {
   const comMenu = !SEM_MENU.some((r) => local.pathname.startsWith(r)) && !telaDeFluxo;
   // VibeCut: vídeo em tela cheia, sem o topo do app e com a barra de baixo escura.
   const vibecut = local.pathname.startsWith("/vibecut");
+  // Cardápio completo: tem o próprio cabeçalho (voltar, nome do lugar, busca e abas).
+  const semTopo = vibecut || /^\/lugar\/[^/]+\/cardapio/.test(local.pathname);
 
   // Primeira vez no App: mostra a "Primeira vibe" (uma vez; dá para pular).
   if (local.pathname === "/" && perfil && perfil.vibe_inicial_em === null && !ler<boolean>("vibe_inicial_feita", false)) {
@@ -83,7 +85,7 @@ function Estrutura() {
 
   return (
     <div className="mx-auto flex min-h-screen min-h-[100dvh] max-w-xl flex-col border-borda sm:border-x">
-      {!vibecut && (
+      {!semTopo && (
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-fundo/95 px-4 backdrop-blur">
         <Link to="/" aria-label="RoVibes, início">
           <Marca />
