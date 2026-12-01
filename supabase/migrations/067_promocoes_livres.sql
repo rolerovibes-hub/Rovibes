@@ -150,7 +150,7 @@ begin
   end if;
   -- os itens precisam ser do cardápio deste lugar (e não podem ser outro combo)
   for x in select * from jsonb_array_elements(p->'itens') loop
-    if not exists (select 1 from public.cardapio_itens c where c.id = (x->>'item_id')::uuid and c.estabelecimento_id = p_estab and c.promocao_id is distinct from v_id and (c.promocao_id is null)) then
+    if not exists (select 1 from public.cardapio_itens c where c.id = (x->>'item_id')::uuid and c.estabelecimento_id = p_estab and c.promocao_id is null) then
       raise exception 'Algum produto escolhido não está no cardápio.';
     end if;
     if v_mod = 'preco' and (x->>'preco') is null then raise exception 'Informe o preço promocional de cada produto.'; end if;
