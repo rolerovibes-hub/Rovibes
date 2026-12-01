@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { CalendarDays, Clock, Lock, MapPin, PartyPopper, Search, Store, User, X } from "lucide-react";
+import { CalendarDays, Clock, Heart, Lock, PartyPopper, Search, Store, User, X } from "lucide-react";
+import { registrarSinal } from "@/lib/sinais";
 import { Avatar } from "@/components/Avatar";
 import { supabase } from "@/lib/supabase";
 import { PessoaResumo } from "@/lib/pessoas";
@@ -13,7 +14,6 @@ import { abertoAgora, resumoHorario } from "@/lib/horarios";
 import { distanciaKm, ehHoje, km, Lugar, nomesVibes, pedirLocalizacao, quando, useVitrine } from "./dados";
 import { useSessao } from "@/lib/sessao";
 import { usePresencaAmigos } from "@/lib/agora";
-import { AmigosAqui } from "./AgoraLugar";
 
 const sem = (s: string) =>
   s
@@ -40,7 +40,33 @@ function Explorar() {
     return !!a && (a.identificados > 0 || a.anonimos > 0);
   };
   const temAlgumAmigo = lugares.some((l) => comAmigos(l.id));
-  const comEventoHoje = useMemo(() => new Set(eventos.filter((e) => ehHoje(e.inicio)).map((e) => e.estabelecimento?.id)), [eventos]);
+  const [salvos, setSalvos] = useState<Set<string>>(new Set());
+  const eu_id = sessao?.user.id ?? "";
+  useEffect(() => {
+    if (!eu_id) return;
+    void supabase
+      .from("salvos")
+      .select("estabelecimento_id")
+      .eq("usuario_id", eu_id)
+      .then(({ data }) => setSalvos(new Set(((data ?? []) as { estabelecimento_id: string }[]).map((x) => x.estabelecimento_id))));
+  }, [eu_id]);
+  const salvar = async (lugar: string) => {
+    if (!eu_id) return;
+    const tinha = salvos.has(lugar);
+    const trocar = () =>
+      setSalvos((s) => {
+        const n = new Set(s);
+        if (n.has(lugar)) n.delete(lugar);
+        else n.add(lugar);
+        return n;
+      });
+    trocar();
+    const { error } = tinha
+      ? await supabase.from("salvos").delete().eq("usuario_id", eu_id).eq("estabelecimento_id", lugar)
+      : await supabase.from("salvos").insert({ estabelecimento_id: lugar });
+    if (error) trocar();
+    else if (!tinha) registrarSinal(lugar, "salvou");
+  };
 
   // Filtros: fixos + as vibes que existem nos lugares.
   const filtros = useMemo(() => {
@@ -153,65 +179,97 @@ function Explorar() {
                 </p>
               </div>
             ) : (
-              <ul className="space-y-3">
+              <ul className="space-y-3.5">
                 {visiveis.map((l) => {
                   const d = distancia(l);
                   const horario = resumoHorario(l.horarios);
+                  const aberto = abertoAgora(l.horarios);
+                  const r = resumos.get(l.id);
+                  const vibes = nomesVibes(l);
+                  const am = amigos.get(l.id);
+                  const evento = eventos.find((e) => e.estabelecimento?.id === l.id && ehHoje(e.inicio));
                   return (
-                    <li key={l.id} className="cartao overflow-hidden">
-                      <Link to={`/lugar/${l.id}`} className="flex gap-3.5 p-3.5 pb-2.5 hover:bg-elevado">
-                        {l.capa_url ? (
-                          <img src={l.capa_url} alt="" className="h-[76px] w-[76px] shrink-0 rounded-lg object-cover" loading="lazy" />
-                        ) : (
-                          <div className="flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-lg bg-elevado text-suave" aria-hidden="true">
-                            <Store className="h-5 w-5" />
+                    <li key={l.id} className="overflow-hidden rounded-[20px] border border-borda bg-superficie">
+                      <div className="relative">
+                      <Link to={`/lugar/${l.id}`} className="relative block h-[178px] bg-gradient-to-br from-[#4c1d95] to-[#be185d]">
+                        {l.capa_url && <img src={l.capa_url} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />}
+                        <span className="absolute inset-0 bg-[linear-gradient(180deg,rgb(0_0_0/0.25),transparent_35%,transparent_45%,rgb(0_0_0/0.8))]" />
+                        {horario && (
+                          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[12px] font-semibold text-white backdrop-blur">
+                            <span className={clsx("h-[7px] w-[7px] rounded-full", aberto ? "bg-emerald-400" : "bg-gray-400")} />
+                            {horario}
+                          </span>
+                        )}
+                        <span className="absolute inset-x-3 bottom-3 flex items-center gap-2.5 text-white">
+                          {(l.logo_url || l.capa_url) && <img src={l.logo_url ?? l.capa_url!} alt="" className="h-[42px] w-[42px] shrink-0 rounded-xl border-2 border-white/85 object-cover" loading="lazy" />}
+                          <span className="min-w-0">
+                            <b className="block truncate text-[18px] font-bold leading-tight">{l.nome}</b>
+                            <span className="block truncate text-[12.5px] text-white/85">
+                              {[l.categoria?.nome, l.bairro, l.faixa_preco ? "$".repeat(l.faixa_preco) : null, d != null ? km(d) : null].filter(Boolean).join(" · ")}
+                            </span>
+                          </span>
+                        </span>
+                      </Link>
+                      <button
+                        onClick={() => void salvar(l.id)}
+                        className="absolute right-3 top-3 flex h-[34px] w-[34px] items-center justify-center rounded-[11px] bg-black/45 text-white backdrop-blur"
+                        aria-label={salvos.has(l.id) ? "Tirar dos salvos" : "Salvar lugar"}
+                        aria-pressed={salvos.has(l.id)}
+                      >
+                        <Heart className={clsx("h-[17px] w-[17px]", salvos.has(l.id) && "fill-rose-500 text-rose-500")} />
+                      </button>
+                      </div>
+                      <div className="px-3.5 pb-3 pt-2.5">
+                        {(r?.nota || r?.movimento) && (
+                          <div className="flex items-center gap-3">
+                            <NotaCompacta nota={r?.nota ?? null} total={r?.avaliacoes ?? 0} />
+                            {r?.movimento && <MedidorMovimento nivel={r.movimento} />}
                           </div>
                         )}
-                        <div className="min-w-0 flex-1">
-                          <h3 className="truncate font-semibold">{l.nome}</h3>
-                          <p className="truncate text-[13px] text-suave">
-                            {[l.categoria?.nome, l.bairro, l.faixa_preco ? "$".repeat(l.faixa_preco) : null].filter(Boolean).join(" · ")}
-                          </p>
-                          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
-                            {horario && <span className={abertoAgora(l.horarios) ? "font-medium text-ok" : "text-suave"}>{horario}</span>}
-                            <NotaCompacta nota={resumos.get(l.id)?.nota ?? null} total={resumos.get(l.id)?.avaliacoes ?? 0} />
-                            {resumos.get(l.id)?.movimento && <MedidorMovimento nivel={resumos.get(l.id)!.movimento!} />}
-                            {d != null && (
-                              <span className="inline-flex items-center gap-1 text-suave">
-                                <MapPin className="h-3.5 w-3.5" />
-                                {km(d)}
+                        {vibes.length > 0 && (
+                          <div className={clsx("flex flex-wrap gap-1.5", (r?.nota || r?.movimento) && "mt-2")}>
+                            {vibes.slice(0, 3).map((v) => (
+                              <span key={v} className="rounded-lg bg-elevado px-2 py-1 text-[12px] font-medium text-suave">
+                                {v}
                               </span>
-                            )}
+                            ))}
+                            {vibes.length > 3 && <span className="px-1 py-1 text-[12px] text-suave">+{vibes.length - 3}</span>}
                           </div>
-                          {nomesVibes(l).length > 0 && (
-                            <div className="mt-2 flex flex-wrap gap-1.5">
-                              {nomesVibes(l).map((v) => (
-                                <span key={v} className="rounded-md bg-destaque-suave px-2 py-0.5 text-[12px] font-medium text-destaque">
-                                  {v}
+                        )}
+                        <div className="mt-2.5 flex items-center gap-2 border-t border-borda pt-2.5">
+                          <div className="min-w-0 flex-1">
+                            {comAmigos(l.id) && am ? (
+                              <span className="flex items-center gap-2 text-[12.5px] text-suave">
+                                {am.pessoas.length > 0 && (
+                                  <span className="flex shrink-0">
+                                    {am.pessoas.slice(0, 3).map((p, n) => (
+                                      <span key={p.id} className={clsx("h-6 w-6 overflow-hidden rounded-lg border-2 border-superficie bg-elevado", n > 0 && "-ml-1.5")}>
+                                        {p.foto_url && <img src={p.foto_url} alt="" className="h-full w-full object-cover" />}
+                                      </span>
+                                    ))}
+                                  </span>
+                                )}
+                                <span className="truncate">
+                                  {am.pessoas[0]
+                                    ? `${am.pessoas[0].nome.split(" ")[0]}${am.identificados + am.anonimos > 1 ? ` e +${am.identificados + am.anonimos - 1}` : ""} lá agora`
+                                    : `${am.anonimos} que você segue lá`}
                                 </span>
-                              ))}
-                            </div>
-                          )}
+                              </span>
+                            ) : evento ? (
+                              <Link to={`/evento/${evento.id}`} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-magenta">
+                                <CalendarDays className="h-3.5 w-3.5" />
+                                Evento hoje · {new Date(evento.inicio).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }).replace(":00", "h")}
+                              </Link>
+                            ) : null}
+                          </div>
+                          <button
+                            onClick={() => navegar(`/lugar/${l.id}/role`)}
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-[11px] bg-destaque-suave px-3 py-1.5 text-[13px] font-semibold text-destaque"
+                          >
+                            <PartyPopper className="h-4 w-4" />
+                            Marcar rolê
+                          </button>
                         </div>
-                      </Link>
-                      <div className="flex items-center gap-2 px-3.5 pb-3">
-                        <div className="min-w-0 flex-1">
-                          {comAmigos(l.id) ? (
-                            <AmigosAqui amigos={amigos.get(l.id)} compacto />
-                          ) : comEventoHoje.has(l.id) ? (
-                            <span className="inline-flex items-center gap-1 text-[12px] font-medium text-magenta">
-                              <CalendarDays className="h-3.5 w-3.5" />
-                              Evento hoje
-                            </span>
-                          ) : null}
-                        </div>
-                        <button
-                          onClick={() => navegar(`/lugar/${l.id}/role`)}
-                          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-borda px-3 py-1.5 text-[13px] font-medium hover:bg-elevado"
-                        >
-                          <PartyPopper className="h-4 w-4 text-magenta" />
-                          Marcar rolê
-                        </button>
                       </div>
                     </li>
                   );
