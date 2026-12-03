@@ -1,3 +1,4 @@
+import { rolagemAtual } from "@/lib/rolagem";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { RotateCw } from "lucide-react";
@@ -38,7 +39,7 @@ export function PuxarParaAtualizar() {
     const comecar = (e: TouchEvent) => {
       inicio.current = null;
       if (e.touches.length !== 1 || recarregandoRef.current) return;
-      if ((document.scrollingElement?.scrollTop ?? window.scrollY) > 0) return;
+      if (rolagemAtual() > 0) return;
       if (document.body.style.overflow === "hidden" || document.querySelector('[aria-modal="true"]')) return;
       if (temArrastoProprio(e.target)) return;
       inicio.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, decidido: false };
@@ -61,7 +62,7 @@ export function PuxarParaAtualizar() {
         }
         s.decidido = true;
       }
-      if ((document.scrollingElement?.scrollTop ?? 0) > 0 || dy <= 0) return mudar(0);
+      if (rolagemAtual() > 0 || dy <= 0) return mudar(0);
       const v = Math.min(MAXIMO, dy * 0.5);
       if (v >= LIMITE && !vibrou.current) {
         vibrou.current = true;

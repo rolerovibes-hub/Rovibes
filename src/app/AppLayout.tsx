@@ -84,7 +84,9 @@ function Estrutura() {
   }
 
   return (
-    <div className="mx-auto flex min-h-screen min-h-[100dvh] max-w-xl flex-col border-borda sm:border-x">
+    <div className="mx-auto flex h-screen h-[100dvh] max-w-xl flex-col overflow-hidden border-borda sm:border-x">
+      {/* Só esta caixa rola: a barra de abas fica fora dela, sempre no rodapé (no iPhone, a rolagem da página inteira a deslocava). */}
+      <div id="rolagem" className="relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
       {!semTopo && (
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-fundo/95 px-4 backdrop-blur">
         <Link to="/" aria-label="RoVibes, início">
@@ -143,9 +145,10 @@ function Estrutura() {
         </div>
       )}
 
-      <main className="flex-1 pb-24">
+      <main className="pb-24">
         <AbasPermanentes />
       </main>
+      </div>
 
       {comMenu && <MenuFlutuante />}
       {publicar && (
@@ -160,9 +163,7 @@ function Estrutura() {
       <nav
         aria-label="Navegação principal"
         hidden={telaDeFluxo}
-        // Camada própria (translateZ): a barra fica presa no rodapé durante a rolagem, sem tremer nem se deslocar.
-        style={{ transform: "translateZ(0)", willChange: "transform" }}
-        className={clsx("pb-seguro fixed inset-x-0 bottom-0 z-30 mx-auto max-w-xl border-t sm:border-x", vibecut ? "dark border-white/10 bg-black" : "border-borda bg-superficie")}
+        className={clsx("pb-seguro relative z-30 w-full shrink-0 border-t", vibecut ? "dark border-white/10 bg-black" : "border-borda bg-superficie")}
       >
         <ul className="grid grid-cols-5">
           {ABAS.map(({ para, nome, icone: Icone, fim, central }) => (

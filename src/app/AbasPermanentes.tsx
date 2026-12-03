@@ -1,6 +1,7 @@
 import { lazy, ReactNode, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Location, Outlet, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { Carregando } from "@/components/Carregando";
+import { caixaDeRolagem, rolagemAtual, rolarAte } from "@/lib/rolagem";
 import { pararPrevia } from "@/components/Musicas";
 import { Feed } from "./Feed";
 import { Descobrir } from "./Descobrir";
@@ -31,8 +32,8 @@ const rolagens = new Map<string, number>();
 function rolarPara(y: number) {
   let tentativas = 0;
   const tentar = () => {
-    window.scrollTo(0, y);
-    if (Math.abs(window.scrollY - y) > 2 && tentativas++ < 20) requestAnimationFrame(tentar);
+    rolarAte(y);
+    if (Math.abs(rolagemAtual() - y) > 2 && tentativas++ < 20) requestAnimationFrame(tentar);
   };
   tentar();
 }
@@ -64,13 +65,14 @@ export function AbasPermanentes() {
     anterior.current = { chave, aba: atual?.caminho };
     const guardada = rolagens.get(chave);
     if (guardada !== undefined && (atual || tipo === "POP")) rolarPara(guardada);
-    else window.scrollTo(0, 0);
+    else rolarAte(0);
   }, [atual, local.key, tipo]);
 
   useEffect(() => {
-    const guardar = () => rolagens.set(anterior.current.chave, window.scrollY);
-    window.addEventListener("scroll", guardar, { passive: true });
-    return () => window.removeEventListener("scroll", guardar);
+    const guardar = () => rolagens.set(anterior.current.chave, rolagemAtual());
+    const alvo: HTMLElement | Window = caixaDeRolagem() ?? window;
+    alvo.addEventListener("scroll", guardar, { passive: true });
+    return () => alvo.removeEventListener("scroll", guardar);
   }, []);
 
   return (
