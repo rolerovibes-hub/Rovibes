@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { IconeConvite, IconePapo } from "@/components/IconesRoVibes";
+import { IconePapo } from "@/components/IconesRoVibes";
+import { BotaoCompartilhar } from "@/components/BotaoCompartilhar";
 import { Link, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
 import { CalendarDays, Flag, MapPin, MoreVertical, Newspaper, PartyPopper, Plus, Store, Volume2, VolumeX } from "lucide-react";
@@ -19,18 +20,8 @@ import { CartaoSugestao, chaveSugestao, montarSugestoes, Sugestao } from "./Feed
 import { EventoParaMim, eventosParaMim } from "@/lib/eventosPessoa";
 import { VideoPost } from "@/components/VideoPost";
 
-/** Compartilhar uma publicação (link que abre direto nela). */
-async function compartilharPub(tipo: "pessoa" | "lugar", id: string, lugar?: string | null) {
-  const url = `${window.location.origin}/publicacao/${tipo}/${id}`;
-  try {
-    if (navigator.share) await navigator.share({ title: "RoVibes", text: lugar ? `Olha o rolê no ${lugar}` : "Olha isso no RoVibes", url });
-    else await navigator.clipboard.writeText(url);
-  } catch {
-    /* cancelou */
-  }
-}
-
 import { VisorPublicacao } from "@/components/VisorPublicacao";
+import { compartilharPublicacao, contarCompartilhamentos } from "@/lib/compartilhamentos";
 import { Carrossel as CarrosselFotos } from "@/components/Carrossel";
 import { ChipMusica, pararPrevia, tocarPrevia } from "@/components/Musicas";
 import { VideosEmSequencia } from "./VideosEmSequencia";
@@ -64,6 +55,7 @@ export function Feed() {
   const [visor, setVisor] = useState<{ lista: "pessoas" | "lugares"; inicio: number } | null>(null);
   const [meuStory, setMeuStory] = useState(false);
   const [totais, setTotais] = useState<Map<string, number>>(new Map());
+  const [compart, setCompart] = useState<Map<string, number>>(new Map());
   const [comentando, setComentando] = useState<{ tipo: "lugar" | "pessoa"; id: string } | null>(null);
   const [abertaId, setAbertaId] = useState<string | null>(null);
   // Som do Feed: uma publicação por vez (vídeo ou fotos com música), pelo botão ao lado da taça.
@@ -100,6 +92,12 @@ export function Feed() {
       a.forEach((v, k) => m.set(`lugar:${k}`, v));
       b.forEach((v, k) => m.set(`pessoa:${k}`, v));
       setTotais(m);
+    });
+    Promise.all([contarCompartilhamentos("lugar", deLugar), contarCompartilhamentos("pessoa", dePessoa)]).then(([a, b]) => {
+      const m = new Map<string, number>();
+      a.forEach((v, k) => m.set(`lugar:${k}`, v));
+      b.forEach((v, k) => m.set(`pessoa:${k}`, v));
+      setCompart(m);
     });
   }, [pubs]);
 
@@ -458,34 +456,32 @@ export function Feed() {
                     )
                   )}
 
-                  {/* Brindar · Resenhas · Compartilhar */}
-                  <div className="mx-2.5 mt-1 grid grid-cols-3 items-center">
-                    <span className="flex justify-center py-1.5">
+                  {/* Brindar · Resenhar · Compartilhar */}
+                  <div className="flex items-center justify-between gap-2 px-3.5 py-3">
+                    <div className="flex items-center gap-2">
                       <BotaoBrindar
+                        pilula="claro"
                         ativo={p.curti}
                         total={p.curtidas}
-                        nome="Brindar"
                         aoBrindar={() => void curtir(p)}
                         aoVerQuem={() => setQuemBrindou({ tipo: tipoPub, id: p.id })}
-                        className="text-[14px]"
                       />
-                    </span>
-                    <button
-                      onClick={() => setComentando({ tipo: tipoPub, id: p.id })}
-                      className="flex items-center justify-center gap-1.5 border-x border-borda/60 py-2 text-[14px]"
-                      aria-label="Resenhas"
-                    >
-                      <IconePapo className="h-5 w-5 text-suave" />
-                      <span className="font-semibold text-texto/90">Resenhas</span>
-                      <span className="text-suave">{totais.get(chaveComentario(p)) ?? 0}</span>
-                    </button>
-                    <button
-                      onClick={() => void compartilharPub(tipoPub, p.id, ehPessoa ? p.local?.nome : p.estabelecimento.nome)}
-                      className="flex items-center justify-center gap-1.5 py-2 text-[14px] font-semibold text-texto/90"
-                    >
-                      <IconeConvite className="h-5 w-5 text-suave" />
-                      Compartilhar
-                    </button>
+                      <button
+                        onClick={() => setComentando({ tipo: tipoPub, id: p.id })}
+                        className="inline-flex h-[38px] items-center justify-center gap-1.5 rounded-full bg-elevado px-3.5 text-[13.5px] font-semibold tabular-nums text-texto transition active:scale-95"
+                        aria-label={`Resenhar (${totais.get(chaveComentario(p)) ?? 0} resenhas)`}
+                      >
+                        <IconePapo className="h-[18px] w-[18px]" strokeWidth={2} />
+                        {!!totais.get(chaveComentario(p)) && <span className="leading-none">{totais.get(chaveComentario(p))}</span>}
+                      </button>
+                    </div>
+                    <BotaoCompartilhar
+                      total={compart.get(chaveComentario(p)) ?? 0}
+                      aoCompartilhar={async () => {
+                        const n = await compartilharPublicacao(tipoPub, p.id, ehPessoa ? p.local?.nome : p.estabelecimento.nome);
+                        if (n != null) setCompart((m) => new Map(m).set(chaveComentario(p), n));
+                      }}
+                    />
                   </div>
                 </li>
                 </Fragment>
@@ -525,6 +521,7 @@ export function Feed() {
           }}
           fechar={fecharAberta}
           referencia={{ tipo: aberta.tipo === "pessoa" ? "pessoa" : "lugar", id: aberta.id }}
+          aoCompartilhar={(n) => setCompart((m) => new Map(m).set(chaveComentario(aberta), n))}
           aoCurtir={() => void curtir(aberta)}
           aoComentar={() => setComentando({ tipo: aberta.tipo === "pessoa" ? "pessoa" : "lugar", id: aberta.id })}
           extra={

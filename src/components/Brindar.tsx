@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { gravar, ler } from "@/lib/armazenamento";
 import clsx from "clsx";
 
@@ -41,11 +41,11 @@ function Degrade({ id }: { id: string }) {
 }
 
 /** Taça do "Brindar" (no lugar do coração de curtir): vazia = ainda não brindou; cheia com estrela = brindou. */
-export function IconeTaca({ cheia = false, className, sobreFoto = false }: { cheia?: boolean; className?: string; sobreFoto?: boolean }) {
+export function IconeTaca({ cheia = false, className, sobreFoto = false, corDoTexto = false }: { cheia?: boolean; className?: string; sobreFoto?: boolean; corDoTexto?: boolean }) {
   const id = useId().replace(/:/g, "");
-  const cor = cheia ? `url(#${id})` : "currentColor";
+  const cor = cheia && !corDoTexto ? `url(#${id})` : "currentColor";
   return (
-    <svg viewBox="0 0 24 24" className={clsx("taca-icone overflow-visible", !cheia && (sobreFoto ? "text-white" : "text-suave"), className)} aria-hidden="true">
+    <svg viewBox="0 0 24 24" className={clsx("taca-icone overflow-visible", !cheia && !corDoTexto && (sobreFoto ? "text-white" : "text-suave"), className)} aria-hidden="true">
       <Degrade id={id} />
       {cheia && <path className="taca-liquido" d={LIQUIDO} fill={cor} />}
       <path d={TACA} fill="none" stroke={cor} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
@@ -94,6 +94,7 @@ export function BotaoBrindar({
   className,
   aoVerQuem,
   nome,
+  pilula,
 }: {
   ativo: boolean;
   total?: number;
@@ -107,9 +108,66 @@ export function BotaoBrindar({
   aoVerQuem?: () => void;
   /** Texto ao lado da taça (ex.: "Brindar", nos cartões do Feed). */
   nome?: string;
+  /** Pílula (barra de ações do Feed e da tela cheia). Tocar e segurar mostra quem brindou. */
+  pilula?: "claro" | "foto";
 }) {
   const [animacao, setAnimacao] = useState(0);
+  const segurar = useRef<{ t: number; foi: boolean }>({ t: 0, foi: false });
   useEffect(prepararSom, []);
+
+  if (pilula) {
+    const brindar = () => {
+      if (!ativo) {
+        setAnimacao((n) => n + 1);
+        tocarBrinde();
+        try {
+          navigator.vibrate?.(12);
+        } catch {
+          /* sem vibração */
+        }
+      }
+      aoBrindar();
+    };
+    return (
+      <button
+        type="button"
+        onPointerDown={() => {
+          segurar.current.foi = false;
+          if (!aoVerQuem || !total) return;
+          segurar.current.t = window.setTimeout(() => {
+            segurar.current.foi = true;
+            aoVerQuem();
+          }, 500);
+        }}
+        onPointerUp={() => window.clearTimeout(segurar.current.t)}
+        onPointerLeave={() => window.clearTimeout(segurar.current.t)}
+        onContextMenu={(e) => e.preventDefault()}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (segurar.current.foi) return;
+          brindar();
+        }}
+        aria-pressed={ativo}
+        aria-label={ativo ? `Tirar brinde da ${rotulo}` : `Brindar ${rotulo}`}
+        title={total ? "Toque para brindar · segure para ver quem brindou" : "Brindar"}
+        className={clsx(
+          "relative inline-flex h-[38px] select-none items-center justify-center gap-1.5 rounded-full border px-3.5 text-[13.5px] font-bold tabular-nums transition active:scale-95",
+          ativo
+            ? "border-transparent bg-gradient-to-r from-[#9333EA] to-[#DB2777] text-white shadow-[0_4px_14px_rgba(192,38,211,0.35)]"
+            : pilula === "foto"
+              ? "border-white/20 bg-white/15 text-white backdrop-blur"
+              : "border-marca/25 bg-marca/[0.07] text-marca dark:text-destaque",
+          className,
+        )}
+      >
+        <span key={animacao} className={clsx("relative inline-flex", animacao > 0 && ativo && "brindando")}>
+          <IconeTaca cheia={ativo} corDoTexto className="h-[19px] w-[19px]" />
+          {animacao > 0 && ativo && <DuasTacas />}
+        </span>
+        {!!total && <span className="leading-none">{total}</span>}
+      </button>
+    );
+  }
   const medida = tamanho === "sm" ? "h-4 w-4" : tamanho === "lg" ? "h-6 w-6" : tamanho === "xl" ? "h-8 w-8" : tamanho === "feed" ? "h-[26px] w-[26px]" : "h-[22px] w-[22px]";
   const texto = tamanho === "feed" ? "text-[17px]" : "text-sm";
 

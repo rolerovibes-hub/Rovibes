@@ -8,6 +8,8 @@ import { Avatar } from "./Avatar";
 import { BotaoBrindar } from "./Brindar";
 import { QuemBrindou } from "./QuemBrindou";
 import { Carrossel } from "./Carrossel";
+import { BotaoCompartilhar } from "./BotaoCompartilhar";
+import { compartilharPublicacao, contarCompartilhamentos } from "@/lib/compartilhamentos";
 
 export interface DadosVisor {
   autor: { nome: string; foto: string | null; link?: string };
@@ -39,6 +41,7 @@ export function VisorPublicacao({
   referencia,
   extra,
   children,
+  aoCompartilhar,
 }: {
   dados: DadosVisor;
   fechar: () => void;
@@ -52,11 +55,18 @@ export function VisorPublicacao({
   referencia?: { tipo: "pessoa" | "lugar"; id: string };
   /** Folhas abertas por cima (comentários, denúncia). */
   children?: ReactNode;
+  /** Avisa quem abriu (Feed) o total novo de compartilhamentos. */
+  aoCompartilhar?: (total: number) => void;
 }) {
   const [limpo, setLimpo] = useState(false);
   // Fotos com música já abrem com som (a pessoa acabou de tocar para abrir).
   const [mudo, setMudo] = useState(!(dados.musica && !dados.video));
   const [verBrindes, setVerBrindes] = useState(false);
+  const [compart, setCompart] = useState(0);
+  useEffect(() => {
+    if (!referencia) return;
+    void contarCompartilhamentos(referencia.tipo, [referencia.id]).then((m) => setCompart(m.get(referencia.id) ?? 0));
+  }, [referencia?.tipo, referencia?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const antes = document.body.style.overflow;
@@ -207,25 +217,42 @@ export function VisorPublicacao({
         )}
         {dados.texto && <p data-rolagem className="mb-2 max-h-[28vh] overflow-y-auto whitespace-pre-line text-[15px] leading-relaxed">{dados.texto}</p>}
         {!!dados.tags?.length && <p className="mb-2 text-[13px] font-medium text-white/90">{dados.tags.map((t) => `#${t}`).join(" ")}</p>}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <BotaoBrindar
+            pilula="foto"
             ativo={dados.curti}
             total={dados.curtidas}
             aoBrindar={aoCurtir}
-            tamanho="lg"
-            sobreFoto
-            className="-ml-1"
             aoVerQuem={referencia ? () => setVerBrindes(true) : undefined}
           />
-          <button onClick={aoComentar} className="inline-flex items-center gap-1.5 py-1 text-sm" aria-label="Comentários">
-            <IconePapo className="h-6 w-6" />
-            <span className="font-medium">{dados.comentarios}</span>
+          <button
+            onClick={aoComentar}
+            className="inline-flex h-[38px] items-center justify-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-3.5 text-[13.5px] font-semibold tabular-nums text-white backdrop-blur transition active:scale-95"
+            aria-label={`Resenhar (${dados.comentarios} resenhas)`}
+          >
+            <IconePapo className="h-[18px] w-[18px]" strokeWidth={2} />
+            {!!dados.comentarios && <span className="leading-none">{dados.comentarios}</span>}
           </button>
-          {(dados.video || dados.musica) && (
-            <button onClick={() => setMudo((m) => !m)} className="ml-auto rounded-full bg-white/15 p-2" aria-label={mudo ? "Ligar o som" : "Tirar o som"}>
-              {mudo ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-            </button>
-          )}
+          <span className="ml-auto flex items-center gap-2">
+            {(dados.video || dados.musica) && (
+              <button onClick={() => setMudo((m) => !m)} className="rounded-full bg-white/15 p-2" aria-label={mudo ? "Ligar o som" : "Tirar o som"}>
+                {mudo ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+              </button>
+            )}
+            {referencia && (
+              <BotaoCompartilhar
+                variante="foto"
+                total={compart}
+                aoCompartilhar={async () => {
+                  const n = await compartilharPublicacao(referencia.tipo, referencia.id, dados.local?.nome);
+                  if (n != null) {
+                    setCompart(n);
+                    aoCompartilhar?.(n);
+                  }
+                }}
+              />
+            )}
+          </span>
         </div>
         <p className="mt-1 text-[12px] text-white/70">{data}</p>
         {extra && <div className="mt-2.5">{extra}</div>}
