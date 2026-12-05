@@ -3,6 +3,7 @@ import { Location, Outlet, Route, Routes, useLocation, useNavigationType } from 
 import { Carregando } from "@/components/Carregando";
 import { caixaDeRolagem, rolagemAtual, rolarAte } from "@/lib/rolagem";
 import { pararPrevia } from "@/components/Musicas";
+import { AbaAtiva } from "@/lib/abaAtiva";
 import { Feed } from "./Feed";
 import { Descobrir } from "./Descobrir";
 import { Perfil } from "./Perfil";
@@ -79,9 +80,11 @@ export function AbasPermanentes() {
     <>
       {ABAS.filter((a) => ultimas[a.caminho] || a === atual).map((a) => (
         <div key={a.caminho} ref={(el) => (caixas.current[a.caminho] = el)} hidden={a !== atual}>
-          <Routes location={a === atual ? local : ultimas[a.caminho]}>
-            <Route path={a.caminho} element={a.tela} />
-          </Routes>
+          <AbaAtiva.Provider value={a === atual}>
+            <Routes location={a === atual ? local : ultimas[a.caminho]}>
+              <Route path={a.caminho} element={a.tela} />
+            </Routes>
+          </AbaAtiva.Provider>
         </div>
       ))}
       {!atual && <Outlet />}

@@ -10,6 +10,12 @@ type Formulario = "email" | "senha" | null;
 /** Perfil › Configurações › Conta › Dados da conta. */
 export function DadosConta() {
   const navegar = useNavigate();
+  // Volta para a última tela; se abriu direto aqui (link), volta para as Configurações.
+  const voltar = () => {
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+    if (idx > 0) navegar(-1);
+    else navegar("/perfil?config=conta", { replace: true });
+  };
   const { perfil, email } = useSessao();
   const [editando, setEditando] = useState(false);
   const [aberto, setAberto] = useState<Formulario>(null);
@@ -58,7 +64,7 @@ export function DadosConta() {
   return (
     <div className="mx-auto max-w-xl pb-10">
       <div className="flex items-center gap-3 px-3 pt-3">
-        <button onClick={() => navegar(-1)} className="flex h-9 w-9 items-center justify-center rounded-full bg-elevado" aria-label="Voltar">
+        <button onClick={voltar} className="flex h-9 w-9 items-center justify-center rounded-full bg-elevado" aria-label="Voltar">
           <ArrowLeft className="h-4 w-4" />
         </button>
         <h1 className="text-[17px] font-semibold">Dados da conta</h1>

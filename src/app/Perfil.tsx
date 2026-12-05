@@ -10,6 +10,7 @@ import { buscarPerfilPessoa, PerfilPessoa } from "@/lib/pessoas";
 import { EditarPerfil } from "./EditarPerfil";
 import { buscarStoriesPessoas, GrupoStories } from "./conteudo";
 import { VisorStories } from "./VisorStories";
+import { useAbaAtiva } from "@/lib/abaAtiva";
 
 interface ItemLista {
   id: string;
@@ -261,9 +262,11 @@ export function Perfil() {
   const { sessao, perfil } = useSessao();
   const [busca, setBusca] = useSearchParams();
   const [aba, setAba] = useState<Aba>("publicacoes");
+  const ativa = useAbaAtiva();
   if (!sessao || !perfil) return null;
   // Os três pontinhos ficam no topo do app (AppLayout) e abrem as configurações por aqui.
-  const config = busca.get("config") === "1";
+  // ?config=1 abre o início; ?config=atividades (etc.) abre direto naquela tela, para o "voltar" cair onde a pessoa estava.
+  const config = ativa && !!busca.get("config");
 
   return (
     <div className="relative pb-6">

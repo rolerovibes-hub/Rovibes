@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
 import {
   Activity,
@@ -90,7 +90,10 @@ export function Configuracoes({ fechar }: { fechar: () => void }) {
   const { tema, definir } = useTema();
   const navegar = useNavigate();
   const eu = sessao?.user.id;
-  const [tela, setTela] = useState<Tela>("inicio");
+  // A tela aberta fica no endereço (?config=atividades): o "voltar" de qualquer tela cai aqui de novo, onde a pessoa estava.
+  const [busca, setBusca] = useSearchParams();
+  const pedida = busca.get("config") as Tela | null;
+  const tela: Tela = pedida && pedida in TITULO_TELA ? pedida : "inicio";
   const [aberta, setAberta] = useState<Secao | null>(null);
   const [ocupadoConta, setOcupadoConta] = useState(false);
   const [confirmacao, setConfirmacao] = useState("");
@@ -142,17 +145,24 @@ export function Configuracoes({ fechar }: { fechar: () => void }) {
   }, []);
 
   const alternar = (s: Secao) => setAberta((a) => (a === s ? null : s));
-  const abrirTela = (t: Tela) => {
+  useEffect(() => {
     setErro("");
     setAberta(null);
     setConfirmacao("");
-    setTela(t);
+  }, [tela]);
+  const abrirTela = (t: Tela, substituir = false) => {
+    const nova = new URLSearchParams(busca);
+    nova.set("config", t === "inicio" ? "1" : t);
+    setBusca(nova, { replace: substituir });
   };
-  const voltar = () => abrirTela(tela === "pausar" || tela === "excluir" ? "conta" : "inicio");
-  const ir = (rota: string) => {
-    fechar();
-    navegar(rota);
+  // Mesma regra do resto do app: volta para a última tela; se abriu direto aqui, sobe um nível.
+  const voltar = () => {
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+    if (idx > 0) navegar(-1);
+    else abrirTela(tela === "pausar" || tela === "excluir" ? "conta" : "inicio", true);
   };
+  // Abre outra tela do app sem fechar as configurações: o "voltar" de lá reabre esta tela.
+  const ir = (rota: string) => navegar(rota);
 
   // Pausar ou excluir: grava no banco, sai da conta e volta para a tela de entrar.
   const encerrar = async (acao: "pausar_minha_conta" | "excluir_minha_conta") => {
@@ -364,7 +374,7 @@ export function Configuracoes({ fechar }: { fechar: () => void }) {
                 {nBloq === 0 && <li className="px-3 py-2.5 text-sm text-suave">Ninguém bloqueado.</li>}
               </ul>
             )}
-            <Link to="/privacidade" onClick={fechar} className="flex items-center justify-between border-t border-borda/60 py-2.5 text-sm">
+            <Link to="/privacidade" className="flex items-center justify-between border-t border-borda/60 py-2.5 text-sm">
               Política de privacidade
               <ChevronRight className="h-4 w-4 text-suave" />
             </Link>
@@ -375,10 +385,7 @@ export function Configuracoes({ fechar }: { fechar: () => void }) {
             cor="bg-alerta/15 text-alerta"
             nome="Meus gostos"
             estado={gostos != null ? `${gostos} escolhido${gostos === 1 ? "" : "s"}` : undefined}
-            onClick={() => {
-              fechar();
-              navegar("/primeira-vibe?editar=1");
-            }}
+            onClick={() => ir("/primeira-vibe?editar=1")}
           />
 
             </>
