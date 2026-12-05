@@ -22,6 +22,7 @@ import { VideoPost } from "@/components/VideoPost";
 
 import { VisorPublicacao } from "@/components/VisorPublicacao";
 import { compartilharPublicacao, contarCompartilhamentos } from "@/lib/compartilhamentos";
+import { useMudo } from "@/lib/som";
 import { Carrossel as CarrosselFotos } from "@/components/Carrossel";
 import { ChipMusica, pararPrevia, tocarPrevia } from "@/components/Musicas";
 import { VideosEmSequencia } from "./VideosEmSequencia";
@@ -60,6 +61,7 @@ export function Feed() {
   const [abertaId, setAbertaId] = useState<string | null>(null);
   // Som do Feed: uma publicação por vez (vídeo ou fotos com música), pelo botão ao lado da taça.
   const [somDe, setSomDe] = useState<string | null>(null);
+  const [mudoVideos, setMudoVideos] = useMudo();
   const alternarSom = (p: PublicacaoApp) => {
     const ligar = somDe !== p.id;
     pararPrevia();
@@ -438,13 +440,17 @@ export function Feed() {
                   {/* Foto ou vídeo na largura do cartão */}
                   {p.video_url ? (
                     <div className="relative bg-black">
-                      <VideoPost src={p.video_url} capa={p.foto_url} aoAbrir={() => setVideoAberto(p.id)} className="aspect-[4/5] w-full object-cover" mudo={somDe !== p.id} semBotaoSom />
+                      <VideoPost src={p.video_url} capa={p.foto_url} aoAbrir={() => setVideoAberto(p.id)} className="aspect-[4/5] w-full object-cover" mudo={mudoVideos} semBotaoSom />
                       <button
-                        onClick={() => alternarSom(p)}
+                        onClick={() => {
+                          pararPrevia();
+                          setSomDe(null);
+                          setMudoVideos((m) => !m);
+                        }}
                         className="absolute bottom-3 right-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white"
-                        aria-label={somDe === p.id ? "Tirar o som" : "Ligar o som"}
+                        aria-label={mudoVideos ? "Ligar o som" : "Tirar o som"}
                       >
-                        {somDe === p.id ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+                        {!mudoVideos ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
                       </button>
                     </div>
                   ) : (p.fotos?.length ?? 0) > 1 ? (

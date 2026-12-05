@@ -1,3 +1,4 @@
+import { useMudo } from "@/lib/som";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
@@ -30,7 +31,7 @@ export function VideosEmSequencia({
   const navigate = useNavigate();
   const [lista, setLista] = useState(inicial);
   const [atual, setAtual] = useState(inicio);
-  const [mudo, setMudo] = useState(false);
+  const [mudo, setMudo] = useMudo();
   const [pausado, setPausado] = useState(false);
   const [comentando, setComentando] = useState<Corte | null>(null);
   const [brindes, setBrindes] = useState<Corte | null>(null);

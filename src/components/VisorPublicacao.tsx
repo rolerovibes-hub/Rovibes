@@ -9,6 +9,7 @@ import { BotaoBrindar } from "./Brindar";
 import { QuemBrindou } from "./QuemBrindou";
 import { Carrossel } from "./Carrossel";
 import { BotaoCompartilhar } from "./BotaoCompartilhar";
+import { useMudo } from "@/lib/som";
 import { compartilharPublicacao, contarCompartilhamentos } from "@/lib/compartilhamentos";
 
 export interface DadosVisor {
@@ -60,7 +61,11 @@ export function VisorPublicacao({
 }) {
   const [limpo, setLimpo] = useState(false);
   // Fotos com música já abrem com som (a pessoa acabou de tocar para abrir).
-  const [mudo, setMudo] = useState(!(dados.musica && !dados.video));
+  // Vídeo: segue a escolha de som do App inteiro. Foto com música: já abre com som.
+  const [mudoVideo, setMudoVideo] = useMudo();
+  const [mudoMusica, setMudoMusica] = useState(false);
+  const mudo = dados.video ? mudoVideo : mudoMusica;
+  const setMudo = dados.video ? setMudoVideo : setMudoMusica;
   const [verBrindes, setVerBrindes] = useState(false);
   const [compart, setCompart] = useState(0);
   useEffect(() => {

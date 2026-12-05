@@ -1,3 +1,4 @@
+import { useMudo } from "@/lib/som";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IconeConvite, IconePapo } from "@/components/IconesRoVibes";
 import { createPortal } from "react-dom";
@@ -66,7 +67,7 @@ export function VibeCut() {
   const [fim, setFim] = useState(mem?.fim ?? false);
   const [erro, setErro] = useState("");
   const [atual, setAtual] = useState(mem?.atual ?? 0);
-  const [mudo, setMudo] = useState(true);
+  const [mudo, setMudo] = useMudo();
   const [pausado, setPausado] = useState(false);
   const [pos, setPos] = useState<[number, number] | null>(null);
   const [comentando, setComentando] = useState<string | null>(null);

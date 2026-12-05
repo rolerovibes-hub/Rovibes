@@ -1,3 +1,4 @@
+import { useMudo } from "@/lib/som";
 import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Eye, Flag, MapPin, MoreHorizontal, Send, Store, Trash2, Volume2, VolumeX, X } from "lucide-react";
@@ -41,7 +42,7 @@ export function VisorStories({
   const [enviandoResposta, setEnviandoResposta] = useState(false);
   const [aviso, setAviso] = useState("");
   const [voando, setVoando] = useState<{ emoji: string; n: number } | null>(null);
-  const [mudo, setMudo] = useState(false);
+  const [mudo, setMudo] = useMudo();
   const telaVideo = useRef<HTMLVideoElement>(null);
   const grupo = grupos[g];
   const lista = grupo?.stories.filter((x) => !apagados.has(x.id)) ?? [];
@@ -89,9 +90,8 @@ export function VisorStories({
     else void v.play().catch((e: DOMException) => {
       // Troca rápida de story interrompe o play (AbortError): não desliga o som por isso.
       if (e?.name !== "NotAllowedError") return;
-      // Sem permissão para tocar com som: toca mudo.
+      // Sem permissão para tocar com som: toca mudo só este (a escolha de som continua a mesma).
       v.muted = true;
-      setMudo(true);
       void v.play().catch(() => undefined);
     });
   }, [parado, story?.id]);

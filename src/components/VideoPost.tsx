@@ -2,6 +2,7 @@ import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { ProgressoVideo } from "./ProgressoVideo";
+import { tocarComSom, useMudo } from "@/lib/som";
 
 /** Vídeo de publicação: toca sozinho (mudo) quando aparece na tela e pausa quando sai; toque liga o som (ou abre em tela cheia, com `aoAbrir`). */
 export function VideoPost({
@@ -23,10 +24,18 @@ export function VideoPost({
   semBotaoSom?: boolean;
 }) {
   const v = useRef<HTMLVideoElement>(null);
-  const [mudoProprio, setMudo] = useState(true);
+  const [mudoGlobal, setMudo] = useMudo();
   // Só baixa algo do vídeo quando ele está perto da tela.
   const [perto, setPerto] = useState(false);
-  const mudo = mudoFora ?? mudoProprio;
+  const mudo = mudoFora ?? mudoGlobal;
+  const mudoRef = useRef(mudo);
+  mudoRef.current = mudo;
+  const naTelaRef = useRef(false);
+  // Mudou a escolha de som: aplica no vídeo que está tocando.
+  useEffect(() => {
+    const el = v.current;
+    if (el && naTelaRef.current) tocarComSom(el, mudo);
+  }, [mudo]);
 
   useEffect(() => {
     const el = v.current;
@@ -35,14 +44,15 @@ export function VideoPost({
     const obs = new IntersectionObserver(
       ([e]) => {
         naTela = e.isIntersecting && e.intersectionRatio > 0.6;
-        if (naTela) void el.play().catch(() => undefined);
+        naTelaRef.current = naTela;
+        if (naTela) tocarComSom(el, mudoRef.current);
         else el.pause();
       },
       { threshold: [0, 0.6, 1] },
     );
     // Voltou do bloqueio de tela: o vídeo que estava na tela volta a tocar.
     const voltar = () => {
-      if (document.visibilityState === "visible" && naTela) void el.play().catch(() => undefined);
+      if (document.visibilityState === "visible" && naTela) tocarComSom(el, mudoRef.current);
     };
     document.addEventListener("visibilitychange", voltar);
     obs.observe(el);
