@@ -48,6 +48,8 @@ const Carteira = lazy(() => import("./app/Carteira").then((m) => ({ default: m.C
 const MesaPagina = lazy(() => import("./app/MesaPagina").then((m) => ({ default: m.MesaPagina })));
 const ComandaPagina = lazy(() => import("./app/ComandaPagina").then((m) => ({ default: m.ComandaPagina })));
 const Recebimentos = lazy(() => import("./app/Recebimentos").then((m) => ({ default: m.Recebimentos })));
+const Atividades = lazy(() => import("./app/Atividades").then((m) => ({ default: m.Atividades })));
+const DadosConta = lazy(() => import("./app/DadosConta").then((m) => ({ default: m.DadosConta })));
 const Retirada = lazy(() => import("./app/Retirada").then((m) => ({ default: m.Retirada })));
 
 const carregar = (tela: ReactNode) => <Suspense fallback={<Carregando />}>{tela}</Suspense>;
@@ -87,6 +89,8 @@ export default function App() {
         <Route path="notificacoes" element={carregar(<Notificacoes />)} />
         <Route path="retirada" element={carregar(<Retirada />)} />
         <Route path="recebimentos" element={carregar(<Recebimentos />)} />
+        <Route path="atividades/:tipo" element={carregar(<Atividades />)} />
+        <Route path="conta" element={carregar(<DadosConta />)} />
         <Route path="chats" element={carregar(<Chats />)} />
         <Route path="chat/:id" element={carregar(<ConversaPagina />)} />
         <Route path="ao-vivo/:estab" element={carregar(<AoVivoPagina />)} />

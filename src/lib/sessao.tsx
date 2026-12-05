@@ -16,6 +16,9 @@ export interface Perfil {
   vibe_inicial_em?: string | null;
   /** Preferências de notificação: categoria → false para desligar (atualização 040). */
   notificacoes?: Record<string, boolean>;
+  /** Conta pausada pela própria pessoa / exclusão marcada (atualização 071). */
+  pausada_em?: string | null;
+  exclusao_em?: string | null;
 }
 
 interface SessaoContexto {
@@ -64,7 +67,13 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         .maybeSingle()
         .then(async (r) => (r.error ? await supabase.from("administradores").select("usuario_id").eq("usuario_id", s.user.id).maybeSingle() : r)),
     ]);
-    setPerfil((p.data as Perfil | null) ?? null);
+    let dados = (p.data as Perfil | null) ?? null;
+    // Conta pausada (ou com exclusão marcada): entrar de novo traz a conta de volta (atualização 071).
+    if (dados?.pausada_em) {
+      const { error } = await supabase.rpc("voltar_minha_conta");
+      if (!error) dados = { ...dados, pausada_em: null, exclusao_em: null };
+    }
+    setPerfil(dados);
     setEhAdmin(!!a.data);
     // Sem a atualização 039 ainda, quem é da equipe RoVibes tem o nível geral.
     setNiveis(a.data ? ((a.data as { niveis?: string[] }).niveis ?? ["geral"]) : []);

@@ -1,7 +1,32 @@
 import { ReactNode, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { Bell, CalendarDays, ChevronRight, Lock, LogOut, Palette, Sparkles, Volume2, Wallet, X } from "lucide-react";
+import {
+  Activity,
+  ArrowLeft,
+  Bell,
+  Bookmark,
+  CalendarDays,
+  ChevronRight,
+  Eye,
+  Lock,
+  LogOut,
+  MapPinned,
+  MessageCircle,
+  Palette,
+  Pause,
+  Plus,
+  Share2,
+  SlidersHorizontal,
+  Sparkles,
+  Star,
+  Trash2,
+  UserRound,
+  Volume2,
+  Wallet,
+  Wine,
+  X,
+} from "lucide-react";
 import { useSessao } from "@/lib/sessao";
 import { mensagemDeErro, supabase } from "@/lib/supabase";
 import { desbloquearPessoa } from "@/lib/pessoas";
@@ -16,7 +41,30 @@ interface Bloqueado {
   usuario: string;
 }
 
-type Secao = "aparencia" | "notificacoes" | "sons" | "privacidade" | "eventos";
+type Secao = "aparencia" | "notificacoes" | "sons" | "privacidade";
+
+/** Telas dentro da folha: a principal e as que abrem a partir dela. */
+type Tela = "inicio" | "preferencias" | "atividades" | "eventos" | "conta" | "pausar" | "excluir";
+
+const TITULO_TELA: Record<Tela, string> = {
+  inicio: "Configurações",
+  preferencias: "Preferências",
+  atividades: "Atividades",
+  eventos: "Meus eventos",
+  conta: "Conta",
+  pausar: "Pausar conta",
+  excluir: "Excluir conta",
+};
+
+const ATIVIDADES = [
+  { tipo: "brindes", nome: "Brindes", estado: "Publicações brindadas", icone: <Wine />, cor: "bg-[#f21393]/15 text-[#f472b6]" },
+  { tipo: "salvos", nome: "Salvos", estado: "Lugares", icone: <Bookmark />, cor: "bg-marca/20 text-destaque" },
+  { tipo: "vistos", nome: "Vistos", estado: "Lugares e eventos", icone: <Eye />, cor: "bg-azul/15 text-azul" },
+  { tipo: "checkins", nome: "Check-ins", estado: "Onde você esteve", icone: <MapPinned />, cor: "bg-ok/15 text-ok" },
+  { tipo: "resenhas", nome: "Resenhas", estado: "Seus comentários", icone: <MessageCircle />, cor: "bg-alerta/15 text-alerta" },
+  { tipo: "interesses", nome: "Interesses", estado: "Eventos marcados", icone: <Star />, cor: "bg-alerta/15 text-alerta" },
+  { tipo: "compartilhados", nome: "Compartilhados", estado: "O que você enviou", icone: <Share2 />, cor: "bg-elevado text-suave" },
+];
 
 const TEMAS: { valor: Tema; nome: string }[] = [
   { valor: "escuro", nome: "Escuro" },
@@ -42,7 +90,10 @@ export function Configuracoes({ fechar }: { fechar: () => void }) {
   const { tema, definir } = useTema();
   const navegar = useNavigate();
   const eu = sessao?.user.id;
+  const [tela, setTela] = useState<Tela>("inicio");
   const [aberta, setAberta] = useState<Secao | null>(null);
+  const [ocupadoConta, setOcupadoConta] = useState(false);
+  const [confirmacao, setConfirmacao] = useState("");
   const [erro, setErro] = useState("");
 
   // Notificações
@@ -91,6 +142,30 @@ export function Configuracoes({ fechar }: { fechar: () => void }) {
   }, []);
 
   const alternar = (s: Secao) => setAberta((a) => (a === s ? null : s));
+  const abrirTela = (t: Tela) => {
+    setErro("");
+    setAberta(null);
+    setConfirmacao("");
+    setTela(t);
+  };
+  const voltar = () => abrirTela(tela === "pausar" || tela === "excluir" ? "conta" : "inicio");
+  const ir = (rota: string) => {
+    fechar();
+    navegar(rota);
+  };
+
+  // Pausar ou excluir: grava no banco, sai da conta e volta para a tela de entrar.
+  const encerrar = async (acao: "pausar_minha_conta" | "excluir_minha_conta") => {
+    setOcupadoConta(true);
+    setErro("");
+    const { error } = await supabase.rpc(acao);
+    if (error) {
+      setOcupadoConta(false);
+      return setErro(/function|schema cache/i.test(error.message) ? "Falta aplicar a atualização 071 do banco." : mensagemDeErro(error));
+    }
+    await sair();
+    navegar("/entrar");
+  };
 
   const alternarPush = async () => {
     setOcupadoPush(true);
@@ -145,12 +220,20 @@ export function Configuracoes({ fechar }: { fechar: () => void }) {
       >
         <span className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-borda sm:hidden" />
         <div className="flex shrink-0 items-center justify-between px-5 pb-2 pt-3">
-          <h2 className="text-lg font-semibold">Configurações</h2>
+          <div className="flex min-w-0 items-center gap-1">
+            {tela !== "inicio" && (
+              <button onClick={voltar} className="-ml-2 rounded-full p-2 text-suave hover:bg-elevado" aria-label="Voltar">
+                <ArrowLeft className="h-5 w-5" />
+              </button>
+            )}
+            <h2 className="truncate text-lg font-semibold">{TITULO_TELA[tela]}</h2>
+          </div>
           <button onClick={fechar} className="-mr-2 rounded-full p-2 text-suave hover:bg-elevado" aria-label="Fechar">
             <X className="h-5 w-5" />
           </button>
         </div>
 
+        {tela === "inicio" && (
         <div className="mx-4 mb-2 flex shrink-0 items-center gap-3 rounded-2xl bg-elevado px-3 py-2.5">
           <Avatar nome={perfil?.nome ?? "?"} foto={perfil?.foto_url} />
           <span className="min-w-0 flex-1">
@@ -158,8 +241,32 @@ export function Configuracoes({ fechar }: { fechar: () => void }) {
             <span className="block truncate text-[12px] text-suave">{[perfil?.usuario ? `@${perfil.usuario}` : null, email].filter(Boolean).join(" · ")}</span>
           </span>
         </div>
+        )}
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-1">
+          {tela === "inicio" && (
+            <>
+              <Linha
+                icone={<SlidersHorizontal />}
+                cor="bg-marca/20 text-destaque"
+                nome="Preferências"
+                estado={[nomeTema, push ? (push === "ativo" ? ESTADO_PUSH.ativo : ESTADO_PUSH[push]) : null].filter(Boolean).join(" · ")}
+                onClick={() => abrirTela("preferencias")}
+              />
+              <Linha icone={<Activity />} cor="bg-[#f21393]/15 text-[#f472b6]" nome="Atividades" onClick={() => abrirTela("atividades")} />
+              <Linha
+                icone={<CalendarDays />}
+                cor="bg-magenta/15 text-magenta"
+                nome="Meus eventos"
+                estado={eventos != null ? (eventos ? `${eventos} ativo${eventos > 1 ? "s" : ""}` : "Nenhum") : undefined}
+                onClick={() => abrirTela("eventos")}
+              />
+              <Linha icone={<UserRound />} cor="bg-elevado text-suave" nome="Conta" onClick={() => abrirTela("conta")} />
+            </>
+          )}
+
+          {tela === "preferencias" && (
+            <>
           <Gaveta id="aparencia" aberta={aberta} alternar={alternar} icone={<Palette />} cor="bg-marca/20 text-destaque" nome="Aparência" estado={nomeTema}>
             <div role="radiogroup" aria-label="Tema" className="my-1 grid grid-cols-3 gap-1 rounded-xl bg-fundo p-1">
               {TEMAS.map((t) => (
@@ -274,41 +381,66 @@ export function Configuracoes({ fechar }: { fechar: () => void }) {
             }}
           />
 
-          <Gaveta
-            id="eventos"
-            aberta={aberta}
-            alternar={alternar}
-            icone={<CalendarDays />}
-            cor="bg-magenta/15 text-magenta"
-            nome="Meus eventos"
-            estado={eventos != null ? (eventos ? `${eventos} ativo${eventos > 1 ? "s" : ""}` : "Nenhum") : undefined}
-          >
-            <Link to="/eventos/novo" onClick={fechar} className="flex items-center justify-between py-2.5 text-sm">
-              Criar um evento
-              <ChevronRight className="h-4 w-4 text-suave" />
-            </Link>
-            <Link to="/eventos/meus" onClick={fechar} className="flex items-center justify-between border-t border-borda/60 py-2.5 text-sm">
-              Meus eventos
-              <span className="inline-flex items-center gap-1 text-[12px] text-suave">
-                {eventos ? eventos : ""}
-                <ChevronRight className="h-4 w-4" />
-              </span>
-            </Link>
-          </Gaveta>
+            </>
+          )}
 
-          <Linha
-            icone={<Wallet />}
-            cor="bg-[#009EE3]/15 text-[#009EE3]"
-            nome="Recebimentos"
-            estado="Mercado Pago"
-            onClick={() => {
-              fechar();
-              navegar("/recebimentos");
-            }}
-          />
+          {tela === "eventos" && (
+            <>
+              <Linha icone={<Plus />} cor="bg-magenta/15 text-magenta" nome="Criar evento" onClick={() => ir("/eventos/novo")} />
+              <Linha
+                icone={<CalendarDays />}
+                cor="bg-magenta/15 text-magenta"
+                nome="Meus eventos"
+                estado={eventos != null ? (eventos ? `${eventos} ativo${eventos > 1 ? "s" : ""}` : "Nenhum") : undefined}
+                onClick={() => ir("/eventos/meus")}
+              />
+              <Linha icone={<Wallet />} cor="bg-[#009EE3]/15 text-[#009EE3]" nome="Recebimentos" estado="Mercado Pago" onClick={() => ir("/recebimentos")} />
+            </>
+          )}
+
+          {tela === "atividades" &&
+            ATIVIDADES.map((a) => <Linha key={a.tipo} icone={a.icone} cor={a.cor} nome={a.nome} estado={a.estado} onClick={() => ir(`/atividades/${a.tipo}`)} />)}
+
+          {tela === "conta" && (
+            <>
+              <Linha icone={<UserRound />} cor="bg-elevado text-suave" nome="Dados da conta" onClick={() => ir("/conta")} />
+              <Linha icone={<Pause />} cor="bg-alerta/15 text-alerta" nome="Pausar conta" onClick={() => abrirTela("pausar")} />
+              <Linha icone={<Trash2 />} cor="bg-perigo/10 text-perigo" nome="Excluir conta" perigo onClick={() => abrirTela("excluir")} />
+            </>
+          )}
+
+          {tela === "pausar" && (
+            <div className="space-y-3 px-3 pb-2 pt-1 text-sm">
+              <p>Seu perfil e suas publicações ficam escondidos para todo mundo. Nada é apagado.</p>
+              <p className="text-suave">Para voltar, é só entrar de novo na sua conta.</p>
+              <button className="botao-principal w-full" disabled={ocupadoConta} onClick={() => void encerrar("pausar_minha_conta")}>
+                {ocupadoConta ? "..." : "Pausar conta"}
+              </button>
+            </div>
+          )}
+
+          {tela === "excluir" && (
+            <div className="space-y-3 px-3 pb-2 pt-1 text-sm">
+              <p>Sua conta some na hora e é apagada de vez em 30 dias, com publicações, mensagens e histórico.</p>
+              <p className="text-suave">Se entrar de novo antes disso, a exclusão é cancelada.</p>
+              <label className="block">
+                <span className="rotulo mb-1 block">Digite EXCLUIR para confirmar</span>
+                <input className="entrada" value={confirmacao} onChange={(e) => setConfirmacao(e.target.value)} autoCapitalize="characters" autoComplete="off" />
+              </label>
+              <button
+                className="botao w-full border-perigo text-perigo"
+                disabled={ocupadoConta || confirmacao.trim().toUpperCase() !== "EXCLUIR"}
+                onClick={() => void encerrar("excluir_minha_conta")}
+              >
+                {ocupadoConta ? "..." : "Excluir conta"}
+              </button>
+            </div>
+          )}
 
           {erro && <p className="px-3 py-2 text-sm text-perigo">{erro}</p>}
 
+          {tela === "inicio" && (
+          <>
           <div className="mx-2 my-1.5 h-px bg-borda" />
           <Linha
             icone={<LogOut />}
@@ -320,6 +452,8 @@ export function Configuracoes({ fechar }: { fechar: () => void }) {
               navegar("/entrar");
             }}
           />
+          </>
+          )}
         </div>
       </div>
     </div>
