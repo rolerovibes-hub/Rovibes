@@ -10,7 +10,8 @@ const MAXIMO = 130;
 function temArrastoProprio(alvo: EventTarget | null) {
   let el = alvo instanceof Element ? alvo : null;
   if (!el || el.closest("input, textarea, select, canvas, [contenteditable], [data-sem-puxar], .maplibregl-map, .leaflet-container")) return true;
-  while (el && el !== document.body && el !== document.documentElement) {
+  // A caixa principal do App (#rolagem) é a própria "página": não conta como lista que rola por dentro.
+  while (el && el !== document.body && el !== document.documentElement && el.id !== "rolagem") {
     const s = getComputedStyle(el);
     if (s.position === "fixed") return true;
     if (/(auto|scroll)/.test(s.overflowY) && el.scrollHeight > el.clientHeight + 1) return true;
