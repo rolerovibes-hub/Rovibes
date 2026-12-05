@@ -162,11 +162,6 @@ export function VideosEmSequencia({
           <ArrowLeft className="h-5 w-5" />
         </button>
         <span className="text-[15px] font-semibold drop-shadow">Vídeos</span>
-        {lista.length > 1 && (
-          <span className="ml-auto rounded-full bg-black/35 px-2.5 py-1 text-[12px] font-medium backdrop-blur">
-            {atual + 1} de {lista.length}
-          </span>
-        )}
       </div>
       {dica && (
         <p className="pointer-events-none absolute inset-x-0 top-1/2 z-20 mx-auto flex w-fit -translate-y-1/2 items-center gap-1.5 rounded-full bg-black/55 px-3.5 py-1.5 text-[13px] backdrop-blur">

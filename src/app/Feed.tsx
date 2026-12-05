@@ -344,7 +344,8 @@ export function Feed() {
           <>
           <ul className="space-y-3 px-2.5 pt-2">
             {pubs.map((p, indice) => {
-              const sugestao = indice % 2 === 0 ? sugestoes[indice / 2] : undefined;
+              // A tela sempre começa com publicações; as sugestões entram depois das duas primeiras, a cada duas.
+              const sugestao = indice >= 2 && indice % 2 === 0 ? sugestoes[indice / 2 - 1] : undefined;
               const ehPessoa = p.tipo === "pessoa" && !!p.pessoa;
               const minha = ehPessoa && p.pessoa!.id === usuario;
               const tipoPub = ehPessoa ? "pessoa" : "lugar";
