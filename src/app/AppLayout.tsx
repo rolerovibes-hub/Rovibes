@@ -15,6 +15,7 @@ import { EnviosProvider } from "@/lib/envios";
 import { AbasPermanentes } from "./AbasPermanentes";
 import { BarraEnvios } from "@/components/BarraEnvios";
 import { iniciarPush } from "@/lib/push";
+import { FundoLuzes } from "@/components/FundoLuzes";
 
 const ABAS = [
   { para: "/mapa", nome: "Mapa", icone: Map },
@@ -77,6 +78,18 @@ function Estrutura() {
   const vibecut = local.pathname.startsWith("/vibecut");
   // Cardápio completo: tem o próprio cabeçalho (voltar, nome do lugar, busca e abas).
   const semTopo = vibecut || /^\/lugar\/[^/]+\/cardapio/.test(local.pathname);
+  // Fundo de luzes: some onde o mapa ou o vídeo cobrem a tela inteira (economiza bateria).
+  const comLuzes = !vibecut && !local.pathname.startsWith("/mapa");
+  // Topo transparente sobre as luzes; ao rolar, ganha fundo para o conteúdo não passar por baixo.
+  const [rolou, setRolou] = useState(false);
+  useEffect(() => {
+    const caixa = document.getElementById("rolagem");
+    if (!caixa) return;
+    const ver = () => setRolou(caixa.scrollTop > 4);
+    ver();
+    caixa.addEventListener("scroll", ver, { passive: true });
+    return () => caixa.removeEventListener("scroll", ver);
+  }, [local.pathname]);
 
   // Primeira vez no App: mostra a "Primeira vibe" (uma vez; dá para pular).
   if (local.pathname === "/" && perfil && perfil.vibe_inicial_em === null && !ler<boolean>("vibe_inicial_feita", false)) {
@@ -84,11 +97,12 @@ function Estrutura() {
   }
 
   return (
-    <div className="mx-auto flex h-screen h-[100dvh] max-w-xl flex-col overflow-hidden border-borda sm:border-x">
+    <div className="relative isolate mx-auto flex h-screen h-[100dvh] max-w-xl flex-col overflow-hidden border-borda sm:border-x">
+      {comLuzes && <FundoLuzes />}
       {/* Só esta caixa rola: a barra de abas fica fora dela, sempre no rodapé (no iPhone, a rolagem da página inteira a deslocava). */}
       <div id="rolagem" className="relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
       {!semTopo && (
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-fundo/95 px-4 backdrop-blur">
+      <header className={clsx("sticky top-0 z-30 flex h-14 items-center justify-between px-4 transition-colors", rolou || !comLuzes ? "bg-fundo/95 backdrop-blur" : "bg-transparent")}>
         <Link to="/" aria-label="RoVibes, início">
           <Marca />
         </Link>
