@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { IconePapo } from "@/components/IconesRoVibes";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import clsx from "clsx";
-import { ArrowLeft, Ban, Flag, Lock, Megaphone, MoreHorizontal, UserMinus, UserRound } from "lucide-react";
+import { ArrowLeft, Ban, Check, ChevronDown, ChevronUp, Flag, Lock, Megaphone, MoreHorizontal, UserMinus, UserRound } from "lucide-react";
 import { abrirConversa } from "@/lib/chat";
 import { Avatar } from "@/components/Avatar";
 import { Carregando } from "@/components/Carregando";
@@ -157,8 +157,10 @@ export function PessoaPagina() {
         </div>
       </div>
 
-      <section className="px-4 pt-3">
-        <div className="flex items-center gap-5">
+      {/* Mesmo formato do perfil da própria pessoa: tudo centralizado, vibe, quadro de seguidores e botões largos. */}
+      <section className="relative px-4 pt-3">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-20 h-[420px] bg-[radial-gradient(120%_70%_at_50%_0%,rgb(var(--marca)/0.16),transparent_70%)] dark:bg-[radial-gradient(120%_70%_at_50%_0%,rgb(var(--marca)/0.38),transparent_70%)]" />
+        <div className="relative flex flex-col items-center text-center">
           <div
             className={clsx(
               "shrink-0 rounded-[30px] p-[3px]",
@@ -175,31 +177,38 @@ export function PessoaPagina() {
               )}
             </span>
           </div>
-          <Contadores pessoa={p} />
+          <h2 className="mt-3.5 text-[23px] font-bold leading-tight tracking-tight">{p.nome}</h2>
+          <p className="mt-0.5 flex items-center gap-1 text-[15px] text-suave">
+            @{p.usuario}
+            {p.privado && <Lock className="h-3.5 w-3.5" aria-label="Perfil privado" />}
+          </p>
+          {!p.eu_bloqueei && <VibeDaPessoa pessoa={p.id} nome={p.nome} />}
+          <SelosPromoter pessoa={p.id} />
+          {p.bio && <p className="mt-2.5 whitespace-pre-line text-[14.5px] text-texto/85">{p.bio}</p>}
+          {p.me_segue && !p.eu_bloqueei && <p className="mt-1 text-[13px] text-suave">Segue você</p>}
+
+          <div className="mt-4 flex w-full items-center rounded-2xl border border-borda/70 bg-superficie/85 py-3">
+            <Contador pessoa={p} n={p.seguidores} rotulo={p.seguidores === 1 ? "seguidor" : "seguidores"} tipo="seguidores" />
+            <span className="h-9 w-px bg-borda" />
+            <Contador pessoa={p} n={p.seguindo} rotulo="seguindo" tipo="seguindo" />
+          </div>
         </div>
-        <h2 className="mt-3 flex items-center gap-1.5 font-semibold">
-          {p.nome}
-          {p.privado && <Lock className="h-3.5 w-3.5 text-suave" aria-label="Perfil privado" />}
-        </h2>
-        <SelosPromoter pessoa={p.id} />
-        {p.bio && <p className="mt-0.5 whitespace-pre-line text-[15px]">{p.bio}</p>}
-        {p.me_segue && !p.eu_bloqueei && <p className="mt-1 text-[13px] text-suave">Segue você</p>}
 
         {p.eu_bloqueei ? (
-          <button className="botao mt-4 w-full" disabled={ocupado} onClick={bloquear}>
+          <button className="botao relative mt-2.5 h-[46px] w-full rounded-2xl" disabled={ocupado} onClick={bloquear}>
             Desbloquear
           </button>
         ) : (
-          <div className="mt-4 flex gap-2">
+          <div className="relative mt-2.5 flex gap-2">
             <button
-              className={clsx("h-10 flex-1 rounded-lg text-sm font-semibold", p.eu_sigo ? "botao" : "botao-principal")}
+              className={clsx("h-[46px] flex-1 rounded-2xl text-[15px] font-semibold", p.eu_sigo ? "botao" : "botao-principal")}
               disabled={ocupado || !sessao}
               onClick={() => void alternarSeguir()}
             >
               {textoSeguir(p.eu_sigo, p.me_segue)}
             </button>
             <button
-              className="botao h-10 flex-1 text-sm font-semibold"
+              className="botao h-[46px] flex-1 rounded-2xl text-[15px] font-semibold"
               disabled={ocupado}
               onClick={() =>
                 void acao(async () => {
@@ -261,6 +270,96 @@ function BotaoVoltar() {
 }
 
 /** Seguidores e seguindo (com link quando é possível ver). */
+/** Número do quadro de seguidores/seguindo (mesmo visual do perfil da própria pessoa). */
+function Contador({ pessoa, n, rotulo, tipo }: { pessoa: Pick<PerfilPessoa, "usuario" | "pode_ver">; n: number; rotulo: string; tipo: string }) {
+  const conteudo = (
+    <>
+      <span className="block text-[20px] font-bold leading-tight">{n}</span>
+      <span className="block text-[13px] text-suave">{rotulo}</span>
+    </>
+  );
+  return pessoa.pode_ver ? (
+    <Link to={`/p/${pessoa.usuario}/${tipo}`} className="flex-1 py-0.5 text-center">
+      {conteudo}
+    </Link>
+  ) : (
+    <span className="flex-1 py-0.5 text-center">{conteudo}</span>
+  );
+}
+
+interface GostoVibe {
+  id: number;
+  nome: string;
+  emoji: string | null;
+  em_comum: boolean;
+}
+
+/** Pílula "Vibe de Fulano": fechada; ao tocar mostra só os cards que a pessoa escolheu, em verde os que batem com os seus (atualização 072). */
+function VibeDaPessoa({ pessoa, nome }: { pessoa: string; nome: string }) {
+  const [gostos, setGostos] = useState<GostoVibe[] | null>(null);
+  const [aberta, setAberta] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    setGostos(null);
+    setAberta(false);
+    void supabase.rpc("vibe_da_pessoa", { p_pessoa: pessoa }).then(({ data, error }) => {
+      if (vivo) setGostos(error ? [] : ((data ?? []) as GostoVibe[]));
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [pessoa]);
+  if (!gostos?.length) return null;
+  const primeiro = nome.split(" ")[0];
+  const comuns = gostos.filter((g) => g.em_comum).length;
+  return (
+    <>
+      <button
+        onClick={() => setAberta((a) => !a)}
+        aria-expanded={aberta}
+        className="mt-3 inline-flex max-w-full items-center gap-2 rounded-full border-[1.5px] border-marca/70 bg-marca/10 px-4 py-2 text-[14px] font-semibold"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" className="h-[18px] w-[18px] shrink-0 text-destaque" aria-hidden="true">
+          <path d="M6 15v-4M10 18V7M14 15V9M18 13v-2" />
+        </svg>
+        <span className="truncate">
+          Vibe de {primeiro} · {gostos.slice(0, 2).map((g) => g.nome).join(" · ")}
+        </span>
+        {aberta ? <ChevronUp className="h-4 w-4 shrink-0 text-destaque" /> : <ChevronDown className="h-4 w-4 shrink-0 text-destaque" />}
+      </button>
+      {aberta && (
+        <div className="surgir mt-3 w-full">
+          {comuns > 0 && (
+            <p className="mb-2 flex items-center justify-center gap-1 text-[13px] font-semibold text-ok">
+              <Check className="h-4 w-4" />
+              {comuns} em comum com você
+            </p>
+          )}
+          <ul className="grid grid-cols-3 gap-2 text-left">
+            {gostos.map((g) => (
+              <li
+                key={g.id}
+                className={clsx(
+                  "relative rounded-2xl border px-2.5 py-2.5 text-[13px] font-semibold leading-tight",
+                  g.em_comum ? "border-2 border-ok bg-ok/10" : "border-borda bg-superficie",
+                )}
+              >
+                {g.emoji && <span className="mb-1 block text-lg leading-none">{g.emoji}</span>}
+                {g.nome}
+                {g.em_comum && (
+                  <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-ok text-white" aria-label="Em comum com você">
+                    <Check className="h-3 w-3" strokeWidth={3} />
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function Contadores({ pessoa }: { pessoa: Pick<PerfilPessoa, "usuario" | "seguidores" | "seguindo" | "pode_ver"> }) {
   const item = (n: number, rotulo: string, tipo: string) => {
     const conteudo = (
@@ -373,7 +472,7 @@ function SelosPromoter({ pessoa }: { pessoa: string }) {
   }, [pessoa]);
   if (!selos.length) return null;
   return (
-    <div className="mt-1 flex flex-wrap gap-1.5">
+    <div className="mt-1 flex flex-wrap justify-center gap-1.5">
       {selos.map((s) => (
         <Link key={s.estabelecimento_id} to={`/lugar/${s.estabelecimento_id}`} className="inline-flex items-center gap-1 rounded-full bg-destaque-suave px-2.5 py-0.5 text-[12px] font-semibold text-destaque">
           <Megaphone className="h-3 w-3" />
