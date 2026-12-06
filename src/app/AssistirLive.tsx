@@ -47,25 +47,33 @@ export function AssistirLive() {
     };
   }, [id]);
 
-  // Conecta ao vídeo.
-  const whep = live?.whep_url;
+  // Conecta ao vídeo (se a live acabou de começar, tenta de novo algumas vezes).
+  const qual = live?.id;
   useEffect(() => {
-    if (!whep || terminou) return;
+    if (!qual || terminou) return;
     let conexao: Awaited<ReturnType<typeof assistir>> | null = null;
     let vivo = true;
-    assistir(whep, (fluxo) => {
-      if (!tela.current) return;
-      tela.current.srcObject = fluxo;
-      void tela.current.play().catch(() => undefined);
-      setConectado(true);
-    })
-      .then((c) => (vivo ? (conexao = c) : c.parar()))
-      .catch((e) => vivo && setErro((e as Error).message));
+    let espera = 0;
+    const tentar = (n: number) =>
+      assistir(qual, (fluxo) => {
+        if (!tela.current) return;
+        tela.current.srcObject = fluxo;
+        void tela.current.play().catch(() => undefined);
+        setConectado(true);
+      })
+        .then((c) => (vivo ? (conexao = c) : c.parar()))
+        .catch((e) => {
+          if (!vivo) return;
+          if (n < 5) espera = window.setTimeout(() => void tentar(n + 1), 3000);
+          else setErro((e as Error).message);
+        });
+    void tentar(0);
     return () => {
       vivo = false;
+      window.clearTimeout(espera);
       conexao?.parar();
     };
-  }, [whep, terminou]);
+  }, [qual, terminou]);
 
   const comentar = (e: FormEvent) => {
     e.preventDefault();

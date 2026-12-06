@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { Eye, MapPin, MapPinOff, Mic, MicOff, SwitchCamera, X } from "lucide-react";
 import { useSessao } from "@/lib/sessao";
+import { supabase } from "@/lib/supabase";
 import { useAcessoRapido } from "./estadoAcesso";
 import { encerrarLive, iniciarLive, tempoDeLive, transmitir, useSalaLive } from "@/lib/lives";
 
@@ -84,6 +85,16 @@ export function TransmitirLive({ fechar, voltar }: { fechar: () => void; voltar:
     return () => window.clearInterval(t);
   }, [etapa, termina]); // eslint-disable-line
 
+  // Encerrada pela moderação (ou o tempo acabou no servidor): confere a cada 20 s e para a transmissão.
+  useEffect(() => {
+    if (etapa !== "aovivo" || !id) return;
+    const t = window.setInterval(async () => {
+      const { data, error } = await supabase.rpc("live_para_assistir", { p_id: id });
+      if (!error && !((data ?? []) as unknown[]).length) void encerrar();
+    }, 20000);
+    return () => window.clearInterval(t);
+  }, [etapa, id]); // eslint-disable-line
+
   const comecar = async () => {
     if (!fluxo.current) return;
     setErro("");
@@ -93,7 +104,7 @@ export function TransmitirLive({ fechar, voltar }: { fechar: () => void; voltar:
       const live = await iniciarLive();
       liveId.current = live.id;
       setLugar(live.lugar);
-      conexao.current = await transmitir(live.whip, fluxo.current);
+      conexao.current = await transmitir(live.id, fluxo.current);
       setId(live.id);
       setInicio(Date.now());
       setTermina(new Date(live.termina_em).getTime());

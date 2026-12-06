@@ -1,0 +1,14 @@
+# Serviço de vídeo das lives do RoVibes (Cloudflare Worker + Cloudflare Realtime SFU).
+# Faz a ponte entre o celular de quem transmite e o de quem assiste; não grava nada.
+name = "rovibes-lives"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+# Endereço público: live.rovibes.com.br (domínio no Cloudflare). Sem endereço workers.dev.
+workers_dev = false
+routes = [{ pattern = "live.rovibes.com.br", custom_domain = true }]
+
+[vars]
+# Endereços públicos (não são segredo). SUPABASE_URL, SUPABASE_ANON_KEY e REALTIME_APP_ID são passados na publicação;
+# REALTIME_TOKEN fica guardado como segredo do Worker.
+ORIGENS = "https://rovibes.vercel.app,http://localhost:5173,http://localhost:4173,tauri://localhost,http://tauri.localhost,https://tauri.localhost"
