@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { LivesNoFeed } from "@/components/LivesCartoes";
 import { IconePapo } from "@/components/IconesRoVibes";
 import { BotaoCompartilhar } from "@/components/BotaoCompartilhar";
 import { Link, useSearchParams } from "react-router-dom";
@@ -293,6 +294,7 @@ export function Feed() {
               </button>
             </div>
           </li>
+          <LivesNoFeed />
           {[...outrosGrupos.map((gr, i) => ({ gr, abrir: () => setVisor({ lista: "pessoas", inicio: temMeu ? i + 1 : i }) })), ...storiesEmAlta.map((gr, i) => ({ gr, abrir: () => setVisor({ lista: "lugares", inicio: i }) }))].map(({ gr, abrir }) => {
             const capa = gr.stories[0]?.foto_url;
             const nome = gr.tipo === "pessoa" ? gr.autor.usuario || gr.autor.nome : gr.autor.nome;

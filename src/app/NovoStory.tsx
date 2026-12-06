@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
 import { Camera, Hash, Image as IconeGaleria, MapPin, Music, Pause, Play, Plus, Volume2, VolumeX, X } from "lucide-react";
+import { TransmitirLive } from "./TransmitirLive";
 import { useSessao } from "@/lib/sessao";
 import { supabase } from "@/lib/supabase";
 import { useEnvios } from "@/lib/envios";
@@ -53,6 +54,8 @@ export function NovoStory({
   const vitrine = useVitrine();
   const lugares = lugaresProp?.length ? lugaresProp : vitrine.lugares;
   const [destino, setDestino] = useState<"story" | "feed">(destinoInicial);
+  // Aba "Live": entrar ao vivo do rolê (só com check-in).
+  const [live, setLive] = useState(false);
   const galeria = useRef<HTMLInputElement>(null);
   const [camera, setCamera] = useState(false);
   // Vídeo (um) ou fotos (até 10).
@@ -222,6 +225,18 @@ export function NovoStory({
     publicado(destino);
   };
 
+  if (live)
+    return createPortal(
+      <TransmitirLive
+        fechar={fechar}
+        voltar={(d) => {
+          setDestino(d);
+          setLive(false);
+        }}
+      />,
+      document.body,
+    );
+
   if (camera)
     return createPortal(
       <div className="fixed inset-0 z-[90]">
@@ -241,7 +256,7 @@ export function NovoStory({
             <X className="h-5 w-5" />
           </button>
           <h2 className="flex-1 font-semibold">Nova publicação</h2>
-          <div className="grid grid-cols-2 rounded-full border border-borda p-0.5 text-[13px]" role="tablist" aria-label="Onde publicar">
+          <div className="grid grid-cols-3 rounded-full border border-borda p-0.5 text-[13px]" role="tablist" aria-label="Onde publicar">
             {(["feed", "story"] as const).map((d) => (
               <button
                 key={d}
@@ -253,6 +268,9 @@ export function NovoStory({
                 {d === "feed" ? "Feed" : "Story"}
               </button>
             ))}
+            <button role="tab" aria-selected={false} onClick={() => setLive(true)} className="rounded-full px-3 py-1 text-suave">
+              Live
+            </button>
           </div>
         </div>
 

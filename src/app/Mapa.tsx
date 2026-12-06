@@ -11,6 +11,7 @@ import { usePresencaAmigos } from "@/lib/agora";
 import { atendeFiltro, distanciaKm, FILTROS_FIXOS, Lugar, nomesVibes, pedirLocalizacao, useVitrine } from "./dados";
 import { CartaoLugarAgora } from "./CartaoLugarAgora";
 import { PresentesNoLugar } from "./PresentesNoLugar";
+import { useLugaresAoVivo } from "@/components/LivesCartoes";
 
 const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -50,6 +51,7 @@ export function Mapa() {
   const [aviso, setAviso] = useState("");
   const [navegando, setNavegando] = useState(false);
   const [presentes, setPresentes] = useState<string | null>(null);
+  const aoVivo = useLugaresAoVivo();
   const [busca, setBusca] = useState("");
   const [termo, setTermo] = useState("");
   // Espera a pessoa parar de digitar para mexer no mapa.
@@ -100,6 +102,7 @@ export function Mapa() {
           selecionado={selecionado}
           apagado={(l) => (filtro !== "Tudo" || !!achados) && !combina(l)}
           destaque={achados ? combina : undefined}
+          aoVivo={aoVivo}
           aoClicar={setSelecionado}
           aoClicarAmigos={setPresentes}
         />

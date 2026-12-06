@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { LivesGestao } from "./LivesGestao";
 import { Link } from "react-router-dom";
 import clsx from "clsx";
 import { Plus } from "lucide-react";
@@ -75,6 +76,7 @@ export function Central() {
 
   return (
     <div className="space-y-4">
+      <LivesGestao />
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
         {kpis.map((k) => (
           <button key={k.nome} onClick={() => setFiltro(k.f)} className="cartao px-3.5 py-3 text-left hover:bg-elevado">

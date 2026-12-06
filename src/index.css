@@ -518,3 +518,11 @@ button:active .icone-convite-seta {
     animation: none;
   }
 }
+
+/* Mapa: lugar com live agora (contorno vermelho no pin e na logo) */
+.pin-ao-vivo .pin-marca {
+  filter: drop-shadow(0 0 1.5px #e24b4a) drop-shadow(0 0 1.5px #e24b4a) drop-shadow(0 0 4px rgb(226 75 74 / 0.7));
+}
+.pin-ao-vivo .pin-logo {
+  box-shadow: 0 0 0 2px #e24b4a;
+}

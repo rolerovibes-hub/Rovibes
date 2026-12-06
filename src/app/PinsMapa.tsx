@@ -33,8 +33,8 @@ const POSICOES = [
 
 const cacheIcones = new Map<string, L.DivIcon>();
 
-function montarIcone(l: Lugar, h: number, amigos: Amigos | undefined, opts: { foco: boolean; apagado: boolean; comNome: boolean }) {
-  const chave = [l.id, l.logo_url, l.nome, h, opts.foco, opts.apagado, opts.comNome, amigos?.identificados, amigos?.anonimos, ...(amigos?.pessoas ?? []).map((p) => p.id)].join("|");
+function montarIcone(l: Lugar, h: number, amigos: Amigos | undefined, opts: { foco: boolean; apagado: boolean; comNome: boolean; aoVivo?: boolean }) {
+  const chave = [l.id, l.logo_url, l.nome, h, opts.foco, opts.apagado, opts.comNome, opts.aoVivo, amigos?.identificados, amigos?.anonimos, ...(amigos?.pessoas ?? []).map((p) => p.id)].join("|");
   const pronto = cacheIcones.get(chave);
   if (pronto) return pronto;
   if (cacheIcones.size > 800) cacheIcones.clear();
@@ -43,7 +43,7 @@ function montarIcone(l: Lugar, h: number, amigos: Amigos | undefined, opts: { fo
   return icone;
 }
 
-function criarIcone(l: Lugar, h: number, amigos: Amigos | undefined, opts: { foco: boolean; apagado: boolean; comNome: boolean }) {
+function criarIcone(l: Lugar, h: number, amigos: Amigos | undefined, opts: { foco: boolean; apagado: boolean; comNome: boolean; aoVivo?: boolean }) {
   const w = Math.round(h * 0.75);
   const pessoas = amigos?.pessoas ?? [];
   const extra = (amigos ? amigos.identificados - Math.min(pessoas.length, 3) + amigos.anonimos : 0);
@@ -67,7 +67,7 @@ function criarIcone(l: Lugar, h: number, amigos: Amigos | undefined, opts: { foc
     opts.comNome ? `<span class="pin-nome">${esc(l.nome)}</span>` : ""
   }</span>`;
   return L.divIcon({
-    className: `pin-rovibes pin-lugar${opts.foco ? " pin-foco" : ""}${opts.apagado ? " pin-apagado" : ""}`,
+    className: `pin-rovibes pin-lugar${opts.foco ? " pin-foco" : ""}${opts.apagado ? " pin-apagado" : ""}${opts.aoVivo ? " pin-ao-vivo" : ""}`,
     html: `<img loading="lazy" class="pin-marca" src="/marca/rovibes-pin.webp" alt="" width="${w}" height="${h}" draggable="false" />${htmlAmigos}${etiqueta}`,
     iconSize: [w, h],
     iconAnchor: [w / 2, h],
@@ -84,6 +84,7 @@ export function PinsLugares({
   selecionado,
   apagado,
   destaque,
+  aoVivo,
   aoClicar,
   aoClicarAmigos,
 }: {
@@ -93,6 +94,8 @@ export function PinsLugares({
   apagado: (l: Lugar) => boolean;
   /** Resultado da busca no mapa: pin um pouco maior e com o nome sempre à mostra. */
   destaque?: (l: Lugar) => boolean;
+  /** Lugares com live agora: pin com borda vermelha. */
+  aoVivo?: Set<string>;
   aoClicar: (id: string) => void;
   /** Toque nos círculos de amigos: abre a lista de quem está lá. */
   aoClicarAmigos: (id: string) => void;
@@ -109,7 +112,7 @@ export function PinsLugares({
         const foco = l.id === selecionado;
         const realce = !foco && !!destaque?.(l);
         const h = alturaPin(a?.presentes ?? 0, maximo) + (foco ? 8 : realce ? 6 : 0);
-        const icone = montarIcone(l, h, a, { foco, apagado: apagado(l), comNome: comNome || foco || realce });
+        const icone = montarIcone(l, h, a, { foco, apagado: apagado(l), comNome: comNome || foco || realce, aoVivo: !!aoVivo?.has(l.id) });
         return (
           <Marker
             key={l.id}

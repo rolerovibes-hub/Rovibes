@@ -1,4 +1,5 @@
 import { ComponentType, useEffect, useMemo, useState } from "react";
+import { LivesDoLugar } from "@/components/LivesCartoes";
 import { IconeConvite, IconePapo } from "@/components/IconesRoVibes";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
@@ -283,6 +284,8 @@ export function LugarPagina() {
             <span className="shrink-0 text-[13px] font-semibold text-destaque">Ver quem está aqui</span>
           </button>
         )}
+
+        <LivesDoLugar estab={lugar.id} />
 
         {presenca && (
           <PresencaAtiva
