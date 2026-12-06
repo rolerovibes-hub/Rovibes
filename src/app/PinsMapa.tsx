@@ -83,6 +83,7 @@ export function PinsLugares({
   amigos,
   selecionado,
   apagado,
+  destaque,
   aoClicar,
   aoClicarAmigos,
 }: {
@@ -90,6 +91,8 @@ export function PinsLugares({
   amigos: Map<string, Amigos>;
   selecionado: string | null;
   apagado: (l: Lugar) => boolean;
+  /** Resultado da busca no mapa: pin um pouco maior e com o nome sempre à mostra. */
+  destaque?: (l: Lugar) => boolean;
   aoClicar: (id: string) => void;
   /** Toque nos círculos de amigos: abre a lista de quem está lá. */
   aoClicarAmigos: (id: string) => void;
@@ -104,15 +107,16 @@ export function PinsLugares({
       {lugares.map((l) => {
         const a = amigos.get(l.id);
         const foco = l.id === selecionado;
-        const h = alturaPin(a?.presentes ?? 0, maximo) + (foco ? 8 : 0);
-        const icone = montarIcone(l, h, a, { foco, apagado: apagado(l), comNome: comNome || foco });
+        const realce = !foco && !!destaque?.(l);
+        const h = alturaPin(a?.presentes ?? 0, maximo) + (foco ? 8 : realce ? 6 : 0);
+        const icone = montarIcone(l, h, a, { foco, apagado: apagado(l), comNome: comNome || foco || realce });
         return (
           <Marker
             key={l.id}
             position={[l.latitude!, l.longitude!]}
             icon={icone}
             title={l.nome}
-            zIndexOffset={foco ? 2000 : Math.round(h * 10)}
+            zIndexOffset={foco ? 2000 : realce ? 1500 : Math.round(h * 10)}
             bubblingMouseEvents={false}
             eventHandlers={{
               click: (e) => {

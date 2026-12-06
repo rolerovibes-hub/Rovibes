@@ -27,6 +27,8 @@ const BARRA = 76; // altura da navegação de baixo
 const CHAVE = "rovibes:hub";
 const TEMPO_ABERTO = 10000; // aberto sem interação: recolhe
 const TEMPO_NITIDO = 3000; // recolhido sem interação: vira marca d'água
+const TEMPO_CHAMAR = 3000; // tela parada: uma onda no botão para a pessoa achar onde ele está
+const DURACAO_ONDA = 2400;
 
 type Posicao = { x: number; y: number };
 
@@ -102,6 +104,31 @@ export function MenuFlutuante() {
     else if (nitido) relogio.current = window.setTimeout(() => setNitido(false), TEMPO_NITIDO);
     return () => window.clearTimeout(relogio.current);
   }, [aberto, nitido, arrastando, interacao]);
+
+  // 3 s sem nenhum toque, rolagem ou tecla na tela: a onda toca uma vez; qualquer interação recomeça a contagem.
+  const [chamando, setChamando] = useState(false);
+  useEffect(() => {
+    let espera = 0;
+    let fim = 0;
+    const armar = () => {
+      window.clearTimeout(espera);
+      window.clearTimeout(fim);
+      setChamando(false);
+      espera = window.setTimeout(() => {
+        setChamando(true);
+        fim = window.setTimeout(() => setChamando(false), DURACAO_ONDA);
+      }, TEMPO_CHAMAR);
+    };
+    const eventos = ["pointerdown", "keydown", "wheel", "scroll"] as const;
+    eventos.forEach((e) => document.addEventListener(e, armar, { passive: true, capture: true }));
+    armar();
+    return () => {
+      window.clearTimeout(espera);
+      window.clearTimeout(fim);
+      eventos.forEach((e) => document.removeEventListener(e, armar, { capture: true }));
+    };
+  }, []);
+  const onda = chamando && !aberto && !arrastando;
 
   useEffect(() => setAberto(false), [local.pathname]);
   useEffect(() => {
@@ -258,7 +285,8 @@ export function MenuFlutuante() {
         className={clsx(
           "fixed z-[48] flex select-none items-center justify-center rounded-full border shadow-lg backdrop-blur transition-[opacity,transform,background-color] duration-500",
           aberto ? "border-[#8B5CF6]/70 bg-superficie" : estouNele ? "border-ok/70 bg-superficie/80" : "border-borda bg-superficie/80",
-          arrastando ? "scale-110 opacity-100 duration-0" : nitido || aberto ? "opacity-100" : "opacity-30",
+          arrastando ? "scale-110 opacity-100 duration-0" : nitido || aberto || onda ? "opacity-100" : "opacity-30",
+          onda && "hub-onda",
         )}
         aria-label={aberto ? "Fechar acesso rápido" : "Abrir acesso rápido (arraste para mudar de lugar)"}
         aria-expanded={aberto}

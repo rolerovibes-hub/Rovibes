@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { CalendarDays, Clock, Heart, Lock, PartyPopper, Search, Store, User, X } from "lucide-react";
+import { Bookmark, CalendarDays, Clock, Lock, PartyPopper, Search, Store, User, X } from "lucide-react";
 import { registrarSinal } from "@/lib/sinais";
 import { Avatar } from "@/components/Avatar";
 import { supabase } from "@/lib/supabase";
@@ -212,11 +212,14 @@ function Explorar() {
                       </Link>
                       <button
                         onClick={() => void salvar(l.id)}
-                        className="absolute right-3 top-3 flex h-[34px] w-[34px] items-center justify-center rounded-[11px] bg-black/45 text-white backdrop-blur"
+                        className={clsx(
+                          "absolute right-3 top-3 flex h-[34px] w-[34px] items-center justify-center rounded-[11px] backdrop-blur",
+                          salvos.has(l.id) ? "bg-marca text-marca-texto" : "bg-black/45 text-white",
+                        )}
                         aria-label={salvos.has(l.id) ? "Tirar dos salvos" : "Salvar lugar"}
                         aria-pressed={salvos.has(l.id)}
                       >
-                        <Heart className={clsx("h-[17px] w-[17px]", salvos.has(l.id) && "fill-rose-500 text-rose-500")} />
+                        <Bookmark className={clsx("h-[17px] w-[17px]", salvos.has(l.id) && "fill-current")} />
                       </button>
                       </div>
                       <div className="px-3.5 pb-3 pt-2.5">

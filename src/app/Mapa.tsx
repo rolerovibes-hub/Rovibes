@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
-import { CircleMarker } from "react-leaflet";
-import { LocateFixed } from "lucide-react";
+import { CircleMarker, useMap } from "react-leaflet";
+import { LocateFixed, Search, X } from "lucide-react";
 import { Navegacao } from "./Navegacao";
 import { MapaBase, Recentralizar, UBERLANDIA, corDoTema } from "@/components/MapaBase";
 import { PinsLugares } from "./PinsMapa";
@@ -12,6 +12,35 @@ import { atendeFiltro, distanciaKm, FILTROS_FIXOS, Lugar, nomesVibes, pedirLocal
 import { CartaoLugarAgora } from "./CartaoLugarAgora";
 import { PresentesNoLugar } from "./PresentesNoLugar";
 
+const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/**
+ * Busca no mapa: nome, tipo, bairro e vibes do lugar. Ficam os que batem com mais palavras do que foi digitado
+ * (todas as palavras, se algum lugar tiver todas; senão, os mais próximos disso).
+ */
+function resultadoBusca(lugares: Lugar[], termo: string): Set<string> | null {
+  const palavras = semAcento(termo).split(/\s+/).filter((p) => p.length > 1);
+  if (!palavras.length) return null;
+  const notas = lugares.map((l) => {
+    const texto = semAcento([l.nome, l.categoria?.nome, l.bairro, ...nomesVibes(l)].filter(Boolean).join(" "));
+    return { id: l.id, nota: palavras.filter((p) => texto.includes(p)).length };
+  });
+  const melhor = Math.max(0, ...notas.map((n) => n.nota));
+  return new Set(melhor ? notas.filter((n) => n.nota === melhor).map((n) => n.id) : []);
+}
+
+/** Aproxima o mapa dos lugares encontrados na busca. */
+function EnquadrarBusca({ pontos }: { pontos: [number, number][] }) {
+  const mapa = useMap();
+  const chave = pontos.map((p) => p.join(",")).join("|");
+  useEffect(() => {
+    if (!pontos.length) return;
+    if (pontos.length === 1) mapa.setView(pontos[0], Math.max(mapa.getZoom(), 15));
+    else mapa.fitBounds(pontos, { padding: [48, 48], maxZoom: 16 });
+  }, [chave, mapa]);
+  return null;
+}
+
 export function Mapa() {
   const { lugares, eventos } = useVitrine();
   const { sessao } = useSessao();
@@ -21,6 +50,13 @@ export function Mapa() {
   const [aviso, setAviso] = useState("");
   const [navegando, setNavegando] = useState(false);
   const [presentes, setPresentes] = useState<string | null>(null);
+  const [busca, setBusca] = useState("");
+  const [termo, setTermo] = useState("");
+  // Espera a pessoa parar de digitar para mexer no mapa.
+  useEffect(() => {
+    const t = window.setTimeout(() => setTermo(busca), 350);
+    return () => window.clearTimeout(t);
+  }, [busca]);
 
   const comLocal = lugares.filter((l) => l.latitude != null && l.longitude != null);
   const lugar = comLocal.find((l) => l.id === selecionado) ?? null;
@@ -38,7 +74,10 @@ export function Mapa() {
     [lugares, temAlgumAmigo],
   );
   const atende = (l: Lugar) => (filtro === "Amigos agora" ? comAmigos(l.id) : atendeFiltro(l, filtro, eventos, (x) => abertoAgora(x.horarios)));
-  const quantos = comLocal.filter(atende).length;
+  const achados = useMemo(() => resultadoBusca(comLocal, termo), [comLocal, termo]);
+  const combina = (l: Lugar) => (filtro === "Tudo" || atende(l)) && (!achados || achados.has(l.id));
+  const quantos = comLocal.filter(combina).length;
+  const pontosBusca = achados ? comLocal.filter(combina).map((l) => [l.latitude!, l.longitude!] as [number, number]) : [];
 
 
   const localizar = async () => {
@@ -55,11 +94,38 @@ export function Mapa() {
       <MapaBase centro={UBERLANDIA} zoom={13} className="h-full w-full" aoClicar={() => setSelecionado(null)}>
         <Recentralizar centro={eu} zoom={15} />
         {/* Tamanho do pin = pessoas lá agora; fora do filtro fica apagado. */}
-        <PinsLugares lugares={comLocal} amigos={amigos} selecionado={selecionado} apagado={(l) => filtro !== "Tudo" && !atende(l)} aoClicar={setSelecionado} aoClicarAmigos={setPresentes} />
+        <PinsLugares
+          lugares={comLocal}
+          amigos={amigos}
+          selecionado={selecionado}
+          apagado={(l) => (filtro !== "Tudo" || !!achados) && !combina(l)}
+          destaque={achados ? combina : undefined}
+          aoClicar={setSelecionado}
+          aoClicarAmigos={setPresentes}
+        />
+        <EnquadrarBusca pontos={pontosBusca} />
         {eu && <CircleMarker center={eu} radius={7} pathOptions={{ color: "#fff", weight: 3, fillColor: corDoTema("azul"), fillOpacity: 1 }} />}
       </MapaBase>
 
       <div className="pointer-events-none absolute inset-x-0 top-0 z-[500] space-y-2 p-3">
+        <label className="pointer-events-auto flex h-11 items-center gap-2 rounded-2xl border border-borda bg-superficie px-3 shadow-sm">
+          <Search className="h-[18px] w-[18px] shrink-0 text-suave" />
+          <input
+            type="search"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            placeholder="Buscar no mapa"
+            aria-label="Buscar lugares no mapa"
+            enterKeyHint="search"
+            onKeyDown={(e) => e.key === "Enter" && (e.currentTarget.blur(), setTermo(busca))}
+            className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-suave [&::-webkit-search-cancel-button]:hidden"
+          />
+          {busca && (
+            <button type="button" onClick={() => (setBusca(""), setTermo(""))} className="-mr-1 rounded-full p-1 text-suave" aria-label="Limpar busca">
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </label>
         <div className="pointer-events-auto flex gap-2 overflow-x-auto pb-1 pr-12 [scrollbar-width:none]" role="tablist" aria-label="Filtros do mapa">
           {filtros.map((f) => (
             <button
@@ -76,9 +142,9 @@ export function Mapa() {
             </button>
           ))}
         </div>
-        {filtro !== "Tudo" && (
+        {(filtro !== "Tudo" || achados) && (
           <p className="pointer-events-auto inline-block rounded-md bg-superficie/95 px-2.5 py-1 text-[13px] text-suave shadow-sm">
-            {quantos === 0 ? "Nenhum lugar com esse filtro" : `${quantos} ${quantos === 1 ? "lugar" : "lugares"} em destaque`}
+            {quantos === 0 ? (achados ? "Nenhum lugar encontrado" : "Nenhum lugar com esse filtro") : `${quantos} ${quantos === 1 ? "lugar" : "lugares"} em destaque`}
           </p>
         )}
         {aviso && <p className="cartao pointer-events-auto px-3 py-2 text-sm text-alerta">{aviso}</p>}
