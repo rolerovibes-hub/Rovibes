@@ -60,7 +60,11 @@ export function EnviosProvider({ children }: { children: ReactNode }) {
   const lista = useRef<Envio[]>([]);
   lista.current = envios;
 
-  const mudar = useCallback((id: string, m: Partial<Envio>) => setEnvios((l) => l.map((e) => (e.id === id ? { ...e, ...m } : e))), []);
+  // O andamento do envio não aparece na tela: mudança só de progresso não redesenha nada (o app segue leve enquanto envia).
+  const mudar = useCallback((id: string, m: Partial<Envio>) => {
+    if (Object.keys(m).every((k) => k === "progresso")) return;
+    setEnvios((l) => l.map((e) => (e.id === id ? { ...e, ...m } : e)));
+  }, []);
 
   const executar = useCallback(
     async (e: Envio) => {
@@ -179,7 +183,7 @@ export function EnviosProvider({ children }: { children: ReactNode }) {
       await apagarEnvio(id);
       mudar(id, { estado: "publicado", progresso: 1 });
       window.dispatchEvent(new CustomEvent("rovibes:publicou", { detail: e.pedido.destino }));
-      window.setTimeout(() => setEnvios((l) => l.filter((x) => x.id !== id || x.estado !== "publicado")), 4000);
+      window.setTimeout(() => setEnvios((l) => l.filter((x) => x.id !== id || x.estado !== "publicado")), 2000);
     } catch (err) {
       const bruto = err as { message?: string; code?: string; status?: number } | null;
       const erro =
