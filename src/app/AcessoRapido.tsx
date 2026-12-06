@@ -27,7 +27,7 @@ const BARRA = 76; // altura da navegação de baixo
 const CHAVE = "rovibes:hub";
 const TEMPO_ABERTO = 10000; // aberto sem interação: recolhe
 const TEMPO_NITIDO = 3000; // recolhido sem interação: vira marca d'água
-const TEMPO_CHAMAR = 3000; // tela parada: uma onda no botão para a pessoa achar onde ele está
+const TEMPO_CHAMAR = 1000; // tela parada: uma onda no botão para a pessoa achar onde ele está
 const DURACAO_ONDA = 2400;
 
 type Posicao = { x: number; y: number };
@@ -105,7 +105,7 @@ export function MenuFlutuante() {
     return () => window.clearTimeout(relogio.current);
   }, [aberto, nitido, arrastando, interacao]);
 
-  // 3 s sem nenhum toque, rolagem ou tecla na tela: a onda toca uma vez; qualquer interação recomeça a contagem.
+  // 1 s sem nenhum toque, rolagem ou tecla na tela: a onda toca uma vez; qualquer interação recomeça a contagem.
   const [chamando, setChamando] = useState(false);
   useEffect(() => {
     let espera = 0;
