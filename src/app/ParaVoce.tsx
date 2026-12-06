@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
+import { BotaoRole } from "@/components/BotaoRole";
 import { IconeConvite } from "@/components/IconesRoVibes";
 import { Link, useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { Bookmark, CalendarDays, EyeOff, MoreHorizontal, PartyPopper, Sparkles, Store, X } from "lucide-react";
+import { Bookmark, CalendarDays, EyeOff, MoreHorizontal, Sparkles, Store, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { usePresencaAmigos } from "@/lib/agora";
 import { registrarSinal } from "@/lib/sinais";
@@ -136,10 +137,7 @@ export function ParaVoceAgora({ lugares, pos, usuario }: { lugares: Lugar[]; pos
                   )}
                   <AmigosAqui amigos={amigos.get(l.id)} compacto />
                   <div className="flex items-center gap-1 pt-0.5">
-                    <button onClick={() => navegar(`/lugar/${l.id}/role`)} className="botao-principal h-9 flex-1 rounded-full text-[13px]">
-                      <PartyPopper className="h-4 w-4" />
-                      Marcar rolê
-                    </button>
+                    <BotaoRole lugar={l} className="botao-principal h-9 flex-1 rounded-full text-[13px]" />
                     <button onClick={() => void salvar(l.id)} aria-pressed={salvos.has(l.id)} className="rounded-full p-2 text-suave hover:bg-elevado" aria-label={salvos.has(l.id) ? "Tirar dos salvos" : "Salvar"}>
                       <Bookmark className={clsx("h-5 w-5", salvos.has(l.id) && "fill-current text-destaque")} />
                     </button>

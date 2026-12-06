@@ -1,9 +1,10 @@
 import { ComponentType, useEffect, useMemo, useState } from "react";
+import { BotaoRole } from "@/components/BotaoRole";
 import { LivesDoLugar } from "@/components/LivesCartoes";
 import { IconeConvite, IconePapo } from "@/components/IconesRoVibes";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
-import { ArrowLeft, AtSign, Bookmark, CalendarDays, ChevronDown, ChevronRight, Clock, Copy, LogOut, MapPin, MapPinned, MoreHorizontal, Navigation, PartyPopper, Phone, Play, Store, UtensilsCrossed, X } from "lucide-react";
+import { ArrowLeft, AtSign, Bookmark, CalendarDays, ChevronDown, ChevronRight, Clock, Copy, LogOut, MapPin, MapPinned, MoreHorizontal, Navigation, Phone, Play, Store, UtensilsCrossed, X } from "lucide-react";
 import { abrirConversaEstab } from "@/lib/chat";
 import { Carregando } from "@/components/Carregando";
 import { MapaPonto, Navegacao } from "@/components/MapaLeve";
@@ -308,10 +309,7 @@ export function LugarPagina() {
         )}
 
         <div className="mt-4 grid grid-cols-[1fr_auto] gap-2">
-          <button onClick={() => exigirLogin() && navegar(`/lugar/${lugar.id}/role`)} className="botao-principal h-11 rounded-full text-[15px]">
-            <PartyPopper className="h-4 w-4" />
-            Marcar rolê
-          </button>
+          <BotaoRole lugar={lugar} antes={exigirLogin} aoFazerCheckin={() => setCheckinAberto(true)} className="botao-principal h-11 rounded-full text-[15px]" />
           <button
             onClick={() => exigirLogin() && void relacao.alternarSeguir().then(() => {
                 if (!relacao.seguindo) registrarSinal(lugar.id, "seguiu");

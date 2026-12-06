@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
+import { BotaoRole } from "@/components/BotaoRole";
 import clsx from "clsx";
-import { CalendarDays, Navigation, PartyPopper, Store, X } from "lucide-react";
+import { CalendarDays, Navigation, Store, X } from "lucide-react";
 import { abertoAgora, resumoHorario } from "@/lib/horarios";
 import { Amigos, useAgora } from "@/lib/agora";
 import { km, Lugar, nomesVibes } from "./dados";
@@ -95,10 +96,7 @@ export function CartaoLugarAgora({
       )}
 
       <div className="flex gap-2 border-t border-borda p-3">
-        <button onClick={() => navegar(`/lugar/${lugar.id}/role`)} className="botao-principal h-10 flex-1 rounded-full">
-          <PartyPopper className="h-4 w-4" />
-          Marcar rolê
-        </button>
+        <BotaoRole lugar={lugar} className="botao-principal h-10 flex-1 rounded-full" />
         <Link to={`/lugar/${lugar.id}`} className="botao h-10 rounded-full px-4">
           Ver lugar
         </Link>

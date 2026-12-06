@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { BotaoRole } from "@/components/BotaoRole";
 import { Link, useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { Bookmark, CalendarDays, Clock, Lock, PartyPopper, Search, Store, User, X } from "lucide-react";
+import { Bookmark, CalendarDays, Clock, Lock, Search, Store, User, X } from "lucide-react";
 import { registrarSinal } from "@/lib/sinais";
 import { Avatar } from "@/components/Avatar";
 import { supabase } from "@/lib/supabase";
@@ -265,13 +266,10 @@ function Explorar() {
                               </Link>
                             ) : null}
                           </div>
-                          <button
-                            onClick={() => navegar(`/lugar/${l.id}/role`)}
+                          <BotaoRole
+                            lugar={l}
                             className="inline-flex shrink-0 items-center gap-1.5 rounded-[11px] bg-destaque-suave px-3 py-1.5 text-[13px] font-semibold text-destaque"
-                          >
-                            <PartyPopper className="h-4 w-4" />
-                            Marcar rolê
-                          </button>
+                          />
                         </div>
                       </div>
                     </li>

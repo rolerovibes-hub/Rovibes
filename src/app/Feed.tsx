@@ -1,10 +1,11 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { BotaoRole } from "@/components/BotaoRole";
 import { LivesNoFeed } from "@/components/LivesCartoes";
 import { IconePapo } from "@/components/IconesRoVibes";
 import { BotaoCompartilhar } from "@/components/BotaoCompartilhar";
 import { Link, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
-import { CalendarDays, Flag, MapPin, MoreVertical, Newspaper, PartyPopper, Plus, Store, Volume2, VolumeX } from "lucide-react";
+import { CalendarDays, Flag, MapPin, MoreVertical, Newspaper, Plus, Store, Volume2, VolumeX } from "lucide-react";
 import { JanelaDenuncia } from "@/components/Denunciar";
 import { contarComentarios, FolhaComentarios } from "@/components/Comentarios";
 import { Carregando } from "@/components/Carregando";
@@ -391,10 +392,12 @@ export function Feed() {
                       </button>
                     )}
                     {!ehPessoa && (
-                      <Link to={`/lugar/${p.estabelecimento.id}/role`} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-borda px-2.5 py-1.5 text-[12.5px] font-semibold hover:bg-elevado">
-                        <PartyPopper className="h-3.5 w-3.5 text-magenta" />
-                        Marcar rolê
-                      </Link>
+                      <BotaoRole
+                        lugar={p.estabelecimento}
+                        icone="h-3.5 w-3.5"
+                        corIcone="text-magenta"
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-borda px-2.5 py-1.5 text-[12.5px] font-semibold hover:bg-elevado"
+                      />
                     )}
                     {!minha && (
                       <button onClick={() => setMenuDe(menuDe === p.id ? null : p.id)} className="-mr-1 shrink-0 rounded-full p-1.5 text-suave hover:bg-elevado" aria-label="Mais opções">
@@ -535,13 +538,7 @@ export function Feed() {
           aoComentar={() => setComentando({ tipo: aberta.tipo === "pessoa" ? "pessoa" : "lugar", id: aberta.id })}
           extra={
             aberta.tipo !== "pessoa" && (
-              <Link
-                to={`/lugar/${aberta.estabelecimento.id}/role`}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-[13px] font-medium backdrop-blur"
-              >
-                <PartyPopper className="h-4 w-4" />
-                Marcar rolê
-              </Link>
+              <BotaoRole lugar={aberta.estabelecimento} className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-[13px] font-medium backdrop-blur" />
             )
           }
         >
