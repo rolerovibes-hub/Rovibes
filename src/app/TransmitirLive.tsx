@@ -22,6 +22,7 @@ export function TransmitirLive({ fechar, voltar }: { fechar: () => void; voltar:
   const [frente, setFrente] = useState(false);
   const [mudo, setMudo] = useState(false);
   const [texto, setTexto] = useState("");
+  const [trocando, setTrocando] = useState(false);
   const [erro, setErro] = useState("");
   const [semCheckin, setSemCheckin] = useState(false);
   const [lugar, setLugar] = useState<string | null>(null);
@@ -123,22 +124,35 @@ export function TransmitirLive({ fechar, voltar }: { fechar: () => void; voltar:
 
   const trocarCamera = async () => {
     const s = fluxo.current;
-    if (!s) return;
-    try {
-      const nova = await navigator.mediaDevices.getUserMedia({ video: { facingMode: frente ? "environment" : "user", width: { ideal: 1280 }, height: { ideal: 720 } } });
-      const faixa = nova.getVideoTracks()[0];
-      const velha = s.getVideoTracks()[0];
-      await conexao.current?.trocarVideo(faixa);
-      if (velha) {
-        s.removeTrack(velha);
-        velha.stop();
-      }
-      s.addTrack(faixa);
-      if (tela.current) tela.current.srcObject = s;
-      setFrente((f) => !f);
-    } catch {
-      setErro("Não foi possível trocar de câmera.");
+    if (!s || trocando) return;
+    setTrocando(true);
+    const abrir = (modo: "user" | "environment") =>
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: modo }, width: { ideal: 1280 }, height: { ideal: 720 } } }).catch(() => null);
+    // Muitos celulares não abrem a outra câmera com esta ligada (a imagem ficava preta): desliga a atual antes.
+    const velha = s.getVideoTracks()[0];
+    if (velha) {
+      s.removeTrack(velha);
+      velha.stop();
     }
+    let virou = true;
+    let nova = await abrir(frente ? "environment" : "user");
+    if (!nova) {
+      // Não conseguiu a outra: volta para a mesma câmera, para a live não ficar sem imagem.
+      virou = false;
+      nova = await abrir(frente ? "user" : "environment");
+    }
+    const faixa = nova?.getVideoTracks()[0];
+    if (faixa) {
+      s.addTrack(faixa);
+      await conexao.current?.trocarVideo(faixa);
+      // Pré-visualização com um fluxo novo (alguns celulares não atualizam a imagem reaproveitando o mesmo).
+      if (tela.current) {
+        tela.current.srcObject = new MediaStream([faixa]);
+        void tela.current.play().catch(() => undefined);
+      }
+      if (virou) setFrente((f) => !f);
+    }
+    setTrocando(false);
   };
 
   const alternarMudo = () => {
@@ -227,7 +241,7 @@ export function TransmitirLive({ fechar, voltar }: { fechar: () => void; voltar:
                 ))}
               </ul>
               <div className="flex items-center gap-2">
-                <button onClick={() => void trocarCamera()} className="rounded-full bg-black/45 p-2.5" aria-label="Trocar câmera">
+                <button onClick={() => void trocarCamera()} disabled={trocando} className="rounded-full bg-black/45 p-2.5 disabled:opacity-50" aria-label="Trocar câmera">
                   <SwitchCamera className="h-5 w-5" />
                 </button>
                 <button onClick={alternarMudo} className="rounded-full bg-black/45 p-2.5" aria-label={mudo ? "Ligar microfone" : "Desligar microfone"}>
