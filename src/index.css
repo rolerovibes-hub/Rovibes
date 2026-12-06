@@ -441,7 +441,11 @@ button:active .icone-convite-seta {
   100% { transform: none; opacity: 1; }
 }
 
-/* Botão flutuante RoV: onda depois de 3 s com a tela parada, para achar onde ele está */
+/* Botão flutuante RoV: com a tela parada, um reflexo de luz vai e volta na superfície, com brilho e onda, para achar onde ele está (rosa = #f21393 da logo) */
+.hub-onda {
+  transform: scale(1.1);
+  animation: hub-brilho 2.2s ease-in-out 2 alternate;
+}
 .hub-onda::after {
   content: "";
   position: absolute;
@@ -449,7 +453,53 @@ button:active .icone-convite-seta {
   border-radius: 9999px;
   border: 3px solid rgb(var(--marca));
   pointer-events: none;
-  animation: hub-onda 1.2s ease-out 2;
+  animation: hub-onda 2.2s ease-out 2;
+}
+.hub-reflexo {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hub-reflexo::before {
+  content: "";
+  position: absolute;
+  top: -35%;
+  bottom: -35%;
+  width: 60%;
+  left: -100%;
+  transform: skewX(-24deg);
+  filter: blur(1px);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(var(--marca) / 0.55) 22%,
+    rgb(242 19 147 / 0.75) 38%,
+    #fff 48%,
+    #fff 52%,
+    rgb(242 19 147 / 0.75) 62%,
+    rgb(var(--marca) / 0.55) 78%,
+    transparent 100%
+  );
+  animation: hub-reflexo 2.2s ease-in-out 2 alternate;
+}
+@keyframes hub-reflexo {
+  from {
+    left: -100%;
+  }
+  to {
+    left: 140%;
+  }
+}
+@keyframes hub-brilho {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px rgb(var(--marca)), 0 0 10px 2px rgb(var(--marca) / 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 2px rgb(242 19 147), 0 0 26px 8px rgb(242 19 147 / 0.6);
+  }
 }
 @keyframes hub-onda {
   from {
@@ -462,7 +512,9 @@ button:active .icone-convite-seta {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hub-onda::after {
+  .hub-onda,
+  .hub-onda::after,
+  .hub-reflexo::before {
     animation: none;
   }
 }

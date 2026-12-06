@@ -28,7 +28,7 @@ const CHAVE = "rovibes:hub";
 const TEMPO_ABERTO = 10000; // aberto sem interação: recolhe
 const TEMPO_NITIDO = 3000; // recolhido sem interação: vira marca d'água
 const TEMPO_CHAMAR = 1000; // tela parada: uma onda no botão para a pessoa achar onde ele está
-const DURACAO_ONDA = 2400;
+const DURACAO_ONDA = 4500; // reflexo de luz indo e voltando + onda
 
 type Posicao = { x: number; y: number };
 
@@ -291,6 +291,7 @@ export function MenuFlutuante() {
         aria-label={aberto ? "Fechar acesso rápido" : "Abrir acesso rápido (arraste para mudar de lugar)"}
         aria-expanded={aberto}
       >
+        {onda && <span className="hub-reflexo" aria-hidden="true" />}
         <LogoRov className="text-[17px]" />
         {total > 0 && !aberto && <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-fundo bg-magenta" />}
       </button>
