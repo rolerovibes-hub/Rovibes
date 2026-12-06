@@ -291,7 +291,47 @@ interface GostoVibe {
   id: number;
   nome: string;
   emoji: string | null;
+  tipo?: string;
   em_comum: boolean;
+  /** Imagem da vibe, a mesma da "Primeira vibe" (atualização 073). */
+  imagem?: string | null;
+}
+
+/** Degradês da "Primeira vibe" para a vibe que ainda não tem imagem. */
+const FUNDO_VIBE: Record<string, string> = {
+  musica: "from-[#4C1D95] via-[#6D28D9] to-[#A21CAF]",
+  ambiente: "from-[#1E1B4B] via-[#3730A3] to-[#0E7490]",
+  bebida: "from-[#3B0764] via-[#7C2D12] to-[#D97706]",
+  comida: "from-[#4A044E] via-[#9F1239] to-[#EA580C]",
+  experiencia: "from-[#172554] via-[#4338CA] to-[#7C3AED]",
+};
+
+/** Card da vibe em miniatura: imagem com o nome por cima; verde e ✓ quando bate com a sua. */
+function CardVibe({ g }: { g: GostoVibe }) {
+  const [falhou, setFalhou] = useState(false);
+  const foto = !falhou && g.imagem ? g.imagem : null;
+  return (
+    <li
+      className={clsx(
+        "relative aspect-[3/4] overflow-hidden rounded-2xl bg-gradient-to-br",
+        FUNDO_VIBE[g.tipo ?? ""] ?? FUNDO_VIBE.musica,
+        g.em_comum && "ring-[3px] ring-inset ring-ok",
+      )}
+    >
+      {foto ? (
+        <img src={foto} alt="" loading="lazy" onError={() => setFalhou(true)} className="absolute inset-0 h-full w-full object-cover" />
+      ) : (
+        g.emoji && <span className="absolute inset-0 flex items-center justify-center pb-5 text-3xl">{g.emoji}</span>
+      )}
+      <span className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/75" />
+      <span className="absolute inset-x-2 bottom-2 text-left text-[13px] font-semibold leading-tight text-white">{g.nome}</span>
+      {g.em_comum && (
+        <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-ok text-white" aria-label="Em comum com você">
+          <Check className="h-3 w-3" strokeWidth={3} />
+        </span>
+      )}
+    </li>
+  );
 }
 
 /** Pílula "Vibe de Fulano": fechada; ao tocar mostra só os cards que a pessoa escolheu, em verde os que batem com os seus (atualização 072). */
@@ -335,23 +375,9 @@ function VibeDaPessoa({ pessoa, nome }: { pessoa: string; nome: string }) {
               {comuns} em comum com você
             </p>
           )}
-          <ul className="grid grid-cols-3 gap-2 text-left">
+          <ul className="grid grid-cols-3 gap-2">
             {gostos.map((g) => (
-              <li
-                key={g.id}
-                className={clsx(
-                  "relative rounded-2xl border px-2.5 py-2.5 text-[13px] font-semibold leading-tight",
-                  g.em_comum ? "border-2 border-ok bg-ok/10" : "border-borda bg-superficie",
-                )}
-              >
-                {g.emoji && <span className="mb-1 block text-lg leading-none">{g.emoji}</span>}
-                {g.nome}
-                {g.em_comum && (
-                  <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-ok text-white" aria-label="Em comum com você">
-                    <Check className="h-3 w-3" strokeWidth={3} />
-                  </span>
-                )}
-              </li>
+              <CardVibe key={g.id} g={g} />
             ))}
           </ul>
         </div>
