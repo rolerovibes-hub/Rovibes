@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { Eye, MapPin, MapPinOff, Mic, MicOff, SwitchCamera, X } from "lucide-react";
+import { Eye, MapPin, MapPinOff, Mic, MicOff, Send, SwitchCamera, X } from "lucide-react";
 import { useSessao } from "@/lib/sessao";
 import { supabase } from "@/lib/supabase";
 import { useAcessoRapido } from "./estadoAcesso";
@@ -21,6 +21,7 @@ export function TransmitirLive({ fechar, voltar }: { fechar: () => void; voltar:
   const [etapa, setEtapa] = useState<Etapa>("preparo");
   const [frente, setFrente] = useState(false);
   const [mudo, setMudo] = useState(false);
+  const [texto, setTexto] = useState("");
   const [erro, setErro] = useState("");
   const [semCheckin, setSemCheckin] = useState(false);
   const [lugar, setLugar] = useState<string | null>(null);
@@ -218,8 +219,10 @@ export function TransmitirLive({ fechar, voltar }: { fechar: () => void; voltar:
             <>
               <ul className="mb-2 flex max-h-[38vh] flex-col justify-end gap-1.5 overflow-hidden">
                 {sala.recados.map((r) => (
-                  <li key={r.id} className="surgir w-max max-w-[85%] rounded-xl bg-black/45 px-2.5 py-1.5 text-[13px]">
-                    <b>{r.nome}</b> {r.tipo === "brinde" ? "brindou 🥂" : r.texto}
+                  <li key={r.id} className={clsx("surgir w-max max-w-[85%] rounded-xl px-2.5 py-1.5 text-[13px]", r.dono ? "bg-[#e24b4a]/90" : "bg-black/45")}>
+                    <b>{r.nome}</b>
+                    {r.dono && <span className="ml-1 rounded-[4px] bg-white px-1 align-[1px] text-[9px] font-bold text-[#a32d2d]">AO VIVO</span>}{" "}
+                    {r.tipo === "brinde" ? "brindou 🥂" : r.texto}
                   </li>
                 ))}
               </ul>
@@ -230,10 +233,27 @@ export function TransmitirLive({ fechar, voltar }: { fechar: () => void; voltar:
                 <button onClick={alternarMudo} className="rounded-full bg-black/45 p-2.5" aria-label={mudo ? "Ligar microfone" : "Desligar microfone"}>
                   {mudo ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
                 </button>
-                <span className="ml-auto flex max-w-[60%] items-center gap-1 truncate rounded-full bg-black/45 px-3 py-1.5 text-[12px]">
-                  <MapPin className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{nomeLugar}</span>
-                </span>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    sala.comentar(texto);
+                    setTexto("");
+                  }}
+                  className="flex min-w-0 flex-1 items-center gap-2"
+                >
+                  <input
+                    value={texto}
+                    onChange={(e) => setTexto(e.target.value.slice(0, 200))}
+                    placeholder="Comentar..."
+                    aria-label="Comentar na sua live"
+                    className="h-11 min-w-0 flex-1 rounded-full border border-white/25 bg-black/45 px-4 text-[14px] text-white outline-none placeholder:text-white/60"
+                  />
+                  {texto.trim() && (
+                    <button className="rounded-full bg-black/45 p-3" aria-label="Enviar">
+                      <Send className="h-4 w-4" />
+                    </button>
+                  )}
+                </form>
               </div>
             </>
           )}

@@ -147,6 +147,8 @@ export interface Recado {
   tipo: "comentario" | "brinde";
   nome: string;
   texto?: string;
+  /** Mensagem de quem está transmitindo (aparece destacada). */
+  dono?: boolean;
 }
 
 /** Sala da live: quantos estão assistindo, comentários e brindes em tempo real (nada fica gravado). */
@@ -164,7 +166,7 @@ export function useSalaLive(liveId: string | null, eu: { id: string; nome: strin
       const estado = c.presenceState<{ dono?: boolean }>();
       setAssistindo(Object.values(estado).filter((p) => !p[0]?.dono).length);
     })
-      .on("broadcast", { event: "comentario" }, ({ payload }) => novo({ tipo: "comentario", nome: String(payload?.nome ?? ""), texto: String(payload?.texto ?? "").slice(0, 200) }))
+      .on("broadcast", { event: "comentario" }, ({ payload }) => novo({ tipo: "comentario", nome: String(payload?.nome ?? ""), texto: String(payload?.texto ?? "").slice(0, 200), dono: payload?.dono === true }))
       .on("broadcast", { event: "brinde" }, ({ payload }) => novo({ tipo: "brinde", nome: String(payload?.nome ?? "") }))
       .on("broadcast", { event: "fim" }, () => setAcabou(true))
       .subscribe((s) => {
@@ -180,9 +182,9 @@ export function useSalaLive(liveId: string | null, eu: { id: string; nome: strin
   const comentar = useCallback(
     (texto: string) => {
       const t = texto.trim().slice(0, 200);
-      if (t && eu) void canal.current?.send({ type: "broadcast", event: "comentario", payload: { nome: eu.nome, texto: t } });
+      if (t && eu) void canal.current?.send({ type: "broadcast", event: "comentario", payload: { nome: eu.nome, texto: t, dono } });
     },
-    [eu],
+    [eu, dono],
   );
   const brindar = useCallback(() => {
     if (eu) void canal.current?.send({ type: "broadcast", event: "brinde", payload: { nome: eu.nome } });

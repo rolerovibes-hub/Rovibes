@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import clsx from "clsx";
 import { Eye, Flag, Radio, Send, Volume2, VolumeX, X } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { JanelaDenuncia } from "@/components/Denunciar";
@@ -135,8 +136,10 @@ export function AssistirLive() {
             <div className="absolute inset-x-3 bottom-[max(14px,env(safe-area-inset-bottom))] z-10">
               <ul className="mb-2 flex max-h-[38vh] flex-col justify-end gap-1.5 overflow-hidden">
                 {sala.recados.map((r) => (
-                  <li key={r.id} className="surgir w-max max-w-[85%] rounded-xl bg-black/45 px-2.5 py-1.5 text-[13px]">
-                    <b>{r.nome}</b> {r.tipo === "brinde" ? "brindou 🥂" : r.texto}
+                  <li key={r.id} className={clsx("surgir w-max max-w-[85%] rounded-xl px-2.5 py-1.5 text-[13px]", r.dono ? "bg-[#e24b4a]/90" : "bg-black/45")}>
+                    <b>{r.nome}</b>
+                    {r.dono && <span className="ml-1 rounded-[4px] bg-white px-1 align-[1px] text-[9px] font-bold text-[#a32d2d]">AO VIVO</span>}{" "}
+                    {r.tipo === "brinde" ? "brindou 🥂" : r.texto}
                   </li>
                 ))}
               </ul>
