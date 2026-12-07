@@ -103,6 +103,7 @@ export function Mapa() {
           apagado={(l) => (filtro !== "Tudo" || !!achados) && !combina(l)}
           destaque={achados ? combina : undefined}
           aoVivo={aoVivo}
+          filtrando={filtro !== "Tudo" && !achados}
           aoClicar={setSelecionado}
           aoClicarAmigos={setPresentes}
         />

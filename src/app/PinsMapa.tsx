@@ -85,6 +85,7 @@ export function PinsLugares({
   apagado,
   destaque,
   aoVivo,
+  filtrando,
   aoClicar,
   aoClicarAmigos,
 }: {
@@ -96,6 +97,8 @@ export function PinsLugares({
   destaque?: (l: Lugar) => boolean;
   /** Lugares com live agora: pin com borda vermelha. */
   aoVivo?: Set<string>;
+  /** Filtro de categoria ligado: quem se encaixa fica 20% maior; quem não se encaixa, 20% menor (e apagado). */
+  filtrando?: boolean;
   aoClicar: (id: string) => void;
   /** Toque nos círculos de amigos: abre a lista de quem está lá. */
   aoClicarAmigos: (id: string) => void;
@@ -111,15 +114,17 @@ export function PinsLugares({
         const a = amigos.get(l.id);
         const foco = l.id === selecionado;
         const realce = !foco && !!destaque?.(l);
-        const h = alturaPin(a?.presentes ?? 0, maximo) + (foco ? 8 : realce ? 6 : 0);
-        const icone = montarIcone(l, h, a, { foco, apagado: apagado(l), comNome: comNome || foco || realce, aoVivo: !!aoVivo?.has(l.id) });
+        const fora = apagado(l);
+        const base = alturaPin(a?.presentes ?? 0, maximo);
+        const h = Math.round(filtrando ? base * (fora ? 0.8 : 1.2) : base) + (foco ? 8 : realce ? 6 : 0);
+        const icone = montarIcone(l, h, a, { foco, apagado: fora, comNome: comNome || foco || realce, aoVivo: !!aoVivo?.has(l.id) });
         return (
           <Marker
             key={l.id}
             position={[l.latitude!, l.longitude!]}
             icon={icone}
             title={l.nome}
-            zIndexOffset={foco ? 2000 : realce ? 1500 : Math.round(h * 10)}
+            zIndexOffset={foco ? 2000 : realce ? 1500 : Math.round(h * 10) + (filtrando && !fora ? 1000 : 0)}
             bubblingMouseEvents={false}
             eventHandlers={{
               click: (e) => {
