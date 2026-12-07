@@ -1,4 +1,3 @@
-import { ConectarMercadoPago } from "@/components/ConectarMercadoPago";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import clsx from "clsx";
@@ -52,6 +51,8 @@ export function CriarEventoPessoa() {
   const [centro, setCentro] = useState<[number, number] | null>(null);
   const [visibilidade, setVisibilidade] = useState<VisibilidadeEvento>("amigos");
   const [cotas, setCotas] = useState<CotaForm[]>([{ nome: "Cota", descricao: "", preco: "", quantidade: "20" }]);
+  const [pixChave, setPixChave] = useState("");
+  const [pixTitular, setPixTitular] = useState("");
   const [aceito, setAceito] = useState(false);
   const [jaAceitou, setJaAceitou] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -84,6 +85,8 @@ export function CriarEventoPessoa() {
         setVisibilidade(e.visibilidade);
         setCotas(e.cotas.map((c) => ({ id: c.id, nome: c.nome, descricao: c.descricao ?? "", preco: c.preco ? String(c.preco).replace(".", ",") : "", quantidade: String(c.quantidade) })));
         setJaAceitou(e.cotas.some((c) => c.preco > 0));
+        setPixChave(e.pix?.chave ?? "");
+        setPixTitular(e.pix?.titular ?? "");
         setCarregado(true);
       })
       .catch((e) => {
@@ -136,6 +139,8 @@ export function CriarEventoPessoa() {
     if (new Date(`${data}T${hora}`).getTime() < Date.now()) return mostrar("Essa data e hora já passaram.", "campo-quando");
     if (cotas.some((c) => !c.nome.trim())) return mostrar("Dê um nome a cada tipo de ingresso.", "campo-ingressos");
     if (cotas.some((c) => !Number(c.quantidade))) return mostrar("Informe a quantidade de cada ingresso.", "campo-ingressos");
+    if (pago && pixChave.trim().length < 3) return mostrar("Informe a chave Pix onde você vai receber os pagamentos.", "campo-pix");
+    if (pago && pixTitular.trim().length < 3) return mostrar("Informe o nome do titular da conta que recebe o Pix.", "campo-pix");
     if (pago && !aceito && !jaAceitou) return mostrar("Para vender ingressos, marque que leu e aceita os termos de venda.", "campo-termos");
     const inicio = new Date(`${data}T${hora}`);
     let fim: Date | null = null;
@@ -160,6 +165,8 @@ export function CriarEventoPessoa() {
           latitude: ponto ? ponto[0] : "",
           longitude: ponto ? ponto[1] : "",
           visibilidade,
+          pix_chave: pago ? pixChave.trim() : "",
+          pix_titular: pago ? pixTitular.trim() : "",
         },
         cotas.map((c) => ({ id: c.id, nome: c.nome.trim(), descricao: c.descricao.trim(), preco: String(numero(c.preco)), quantidade: c.quantidade || "0" })),
         pago && (aceito || jaAceitou) ? regras.termos_versao : null,
@@ -306,17 +313,29 @@ export function CriarEventoPessoa() {
 
         {pago && (
           <section className="space-y-3">
-            <div className="cartao p-4 text-sm">
-              <h2 className="font-semibold">Você é o anfitrião e recebe o valor</h2>
-              <p className="mt-1 text-suave">
-                O pagamento (Pix ou cartão) cai direto na sua conta Mercado Pago.
+            <div id="campo-pix" className={clsx("cartao space-y-3 p-4 text-sm", /chave Pix|titular/.test(erro) && "border-perigo ring-2 ring-perigo/40")}>
+              <h2 className="font-semibold">Como você vai receber</h2>
+              <label className="block">
+                <span className="rotulo mb-1 block">Chave Pix</span>
+                <input className="entrada" maxLength={120} autoComplete="off" placeholder="CPF, celular, e-mail ou chave aleatória" value={pixChave} onChange={(e) => setPixChave(e.target.value)} />
+              </label>
+              <label className="block">
+                <span className="rotulo mb-1 block">Nome do titular da conta</span>
+                <input className="entrada" maxLength={100} placeholder="Como aparece no banco" value={pixTitular} onChange={(e) => setPixTitular(e.target.value)} />
+              </label>
+              <p className="rounded-xl bg-alerta/10 px-3 py-2.5 text-[12.5px] leading-relaxed text-alerta">
+                Os pagamentos vão direto para a sua conta. O RoVibes não recebe, não verifica e não devolve valores. Confirmar recebimentos e cuidar de reembolsos é responsabilidade sua.
               </p>
+              {!id && !!regras.taxa_registro && (
+                <p className="text-[12.5px] text-suave">
+                  Para publicar um evento pago, há uma taxa de registro de <strong className="text-texto">{reais(regras.taxa_registro)}</strong>, paga ao RoVibes depois de criar.
+                </p>
+              )}
             </div>
-            <ConectarMercadoPago volta={window.location.pathname + window.location.search} compacto={regras.mp_conectado} />
             {!jaAceitou && (
               <div id="campo-termos" className={clsx("cartao p-4", erro.includes("termos") && !aceito && "border-perigo ring-2 ring-perigo/40")}>
                 <h2 className="font-semibold">Termos de venda de ingressos</h2>
-                <div className="mt-2 max-h-56 overflow-y-auto whitespace-pre-line rounded-lg bg-fundo p-3 text-[13px] leading-relaxed text-suave">{regras.termos.split("{taxa}").join(`${String(taxa).replace(".", ",")}%`)}</div>
+                <div className="mt-2 max-h-56 overflow-y-auto whitespace-pre-line rounded-lg bg-fundo p-3 text-[13px] leading-relaxed text-suave">{regras.termos.split("{taxa}").join(`${String(taxa).replace(".", ",")}%`).split("{registro}").join(reais(regras.taxa_registro ?? 0))}</div>
                 <label className="mt-3 flex items-start gap-2 text-sm">
                   <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[rgb(var(--marca))]" checked={aceito} onChange={(e) => setAceito(e.target.checked)} />
                   Li e aceito os termos de venda de ingressos e tenho 18 anos ou mais.

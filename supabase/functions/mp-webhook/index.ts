@@ -12,6 +12,7 @@ Deno.serve(async (req) => {
     const compraId = url.searchParams.get("compra") ?? (corpo.compra as string | undefined);
     const anfitriaoId = url.searchParams.get("anfitriao") ?? (corpo.anfitriao as string | undefined);
     const impulsoId = url.searchParams.get("impulso") ?? (corpo.impulso as string | undefined);
+    const registroId = url.searchParams.get("registro") ?? (corpo.registro as string | undefined);
     const tipo = url.searchParams.get("type") ?? url.searchParams.get("topic") ?? (corpo.type as string | undefined) ?? "payment";
     const mpId =
       url.searchParams.get("data.id") ??
@@ -19,7 +20,7 @@ Deno.serve(async (req) => {
       ((corpo.data as { id?: string } | undefined)?.id ?? null) ??
       (corpo.payment_id as string | undefined) ??
       (tipo === "payment" ? url.searchParams.get("id") : null);
-    if ((!pagamentoId && !compraId && !anfitriaoId && !impulsoId) || tipo !== "payment" || !mpId) return resposta({ ok: true, ignorado: true });
+    if ((!pagamentoId && !compraId && !anfitriaoId && !impulsoId && !registroId) || tipo !== "payment" || !mpId) return resposta({ ok: true, ignorado: true });
 
     const db = admin();
     const consultar = async (token: string) => {
@@ -52,6 +53,15 @@ Deno.serve(async (req) => {
       const { data: resM, error: errM } = await db.rpc("confirmar_impulso", { p_impulso: impulsoId, p_mp_id: String(mpm.id), p_status: mpm.status, p_valor: Number(mpm.transaction_amount) });
       if (errM) console.error(errM);
       return resposta({ ok: true, situacao: resM ?? mpm.status });
+    }
+    // Taxa de registro de evento pago de anfitrião (pago ao RoVibes).
+    if (registroId) {
+      const conta = tokenRoVibes();
+      const mpr = conta ? await consultar(conta.token) : null;
+      if (!mpr || mpr.external_reference !== `registro:${registroId}`) return resposta({ ok: false, motivo: "referência não confere" }, 200);
+      const { data: resR, error: errR } = await db.rpc("confirmar_registro_evento", { p_evento: registroId, p_mp_id: String(mpr.id), p_status: mpr.status, p_valor: Number(mpr.transaction_amount) });
+      if (errR) console.error(errR);
+      return resposta({ ok: true, situacao: resR ?? mpr.status });
     }
     // Ingressos (compra pelo App).
     if (compraId) {

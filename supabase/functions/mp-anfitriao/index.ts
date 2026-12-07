@@ -1,6 +1,7 @@
 // Pagamentos dos eventos de anfitriões:
 //  • { compra }  → ingressos; o dinheiro vai para a conta Mercado Pago do anfitrião e o RoVibes fica com a taxa (marketplace_fee).
 //  • { impulso } → impulsionamento; pago à conta do RoVibes.
+//  • { registro } → taxa de registro de evento pago (075); paga à conta do RoVibes.
 // O valor sempre vem do banco (com o login de quem paga), nunca do celular.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { admin, CHAVE_ANON, cors, criarPix, resposta, SITE, tokenDoAnfitriao, tokenRoVibes, URL_SUPABASE } from "../_compartilhado/mp.ts";
@@ -10,7 +11,7 @@ Deno.serve(async (req) => {
   try {
     const autorizacao = req.headers.get("Authorization");
     if (!autorizacao) return resposta({ erro: "Entre na sua conta." }, 401);
-    const { compra, evento, pacote, meio } = await req.json();
+    const { compra, evento, pacote, registro, meio } = await req.json();
     const usuario = createClient(URL_SUPABASE, CHAVE_ANON, { global: { headers: { Authorization: autorizacao } }, auth: { persistSession: false } });
     const origem = req.headers.get("origin") ?? SITE;
     const site = origem.startsWith("http") && !origem.includes("localhost") ? origem : SITE;
@@ -69,6 +70,28 @@ Deno.serve(async (req) => {
         expiration_date_to: new Date(Date.now() + 30 * 60000).toISOString(),
       };
       atualizar = () => Promise.resolve();
+    } else if (registro) {
+      const { data, error } = await usuario.rpc("preparar_registro_evento", { p_evento: registro });
+      if (error) return resposta({ erro: error.message }, 400);
+      const p = (data as { evento_id: string; valor: number; descricao: string }[])[0];
+      const conta = tokenRoVibes();
+      if (!conta) return resposta({ erro: "O registro de eventos pagos ainda não está disponível." }, 400);
+      token = conta.token;
+      teste = conta.teste;
+      const volta = `${site}/evento-pessoa/${p.evento_id}?registro=${p.evento_id}`;
+      referencia = `registro:${p.evento_id}`;
+      corpo = {
+        items: [{ id: p.evento_id, title: p.descricao, quantity: 1, unit_price: Number(p.valor), currency_id: "BRL" }],
+        external_reference: referencia,
+        notification_url: `${URL_SUPABASE}/functions/v1/mp-webhook?registro=${p.evento_id}`,
+        back_urls: { success: volta, failure: volta, pending: volta },
+        auto_return: "approved",
+        statement_descriptor: "ROVIBES",
+        payment_methods: { installments: 1 },
+        expires: true,
+        expiration_date_to: new Date(Date.now() + 30 * 60000).toISOString(),
+      };
+      atualizar = () => Promise.resolve();
     } else return resposta({ erro: "Pedido inválido." }, 400);
 
     // Pix direto: o app mostra o QR e o copia e cola.
@@ -83,7 +106,7 @@ Deno.serve(async (req) => {
         email: eu.user?.email ?? "cliente@rovibes.com.br",
         comissao: Number(corpo.marketplace_fee ?? 0),
         minutos: compra ? 15 : 30,
-        chave: referencia.replace(":", "-"),
+        chave: registro ? `${referencia.replace(":", "-")}-${Date.now()}` : referencia.replace(":", "-"),
       });
       if ("erro" in pix) return resposta({ erro: pix.erro }, 502);
       return resposta({ pix, teste, id: referencia.split(":")[1] });
@@ -101,7 +124,9 @@ Deno.serve(async (req) => {
     }
     await atualizar();
     if (compra) await admin().from("compras_anfitriao").update({ mp_preferencia: pref.id }).eq("id", compra);
-    else await admin().from("impulsos").update({ mp_preferencia: pref.id }).eq("evento_id", evento).eq("situacao", "pendente");
+    else if (registro) {
+      /* a preferência do registro não precisa ser guardada: o aviso traz o evento na referência */
+    } else await admin().from("impulsos").update({ mp_preferencia: pref.id }).eq("evento_id", evento).eq("situacao", "pendente");
     return resposta({ url: pref.init_point, teste });
   } catch (e) {
     console.error(e);

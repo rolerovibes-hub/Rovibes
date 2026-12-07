@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { IconeConvite } from "@/components/IconesRoVibes";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
-import { ArrowLeft, CalendarDays, Check, Lock, MapPin, Minus, Navigation, Pencil, Plus, Rocket, ScanLine, Ticket, UserPlus, Users, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, Clock, Copy, FileText, Inbox, Lock, MapPin, Minus, Navigation, Paperclip, Pencil, Plus, Rocket, ScanLine, Ticket, UserPlus, Users, X } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Carregando } from "@/components/Carregando";
 import { LeitorQr, QrCode } from "@/components/Qr";
@@ -16,10 +16,15 @@ import {
   buscarRegras,
   conferirVolta,
   dataEvento,
+  decidirPedido,
+  enviarComprovante,
+  linkComprovante,
+  pagarRegistro,
+  PedidoAnfitriao,
+  pedidosDoEvento,
   EventoPessoa,
   NOME_TIPO,
   Pacote,
-  pagarCompraAnfitriao,
   pagarImpulso,
   reservarAnfitriao,
   VISIBILIDADES_EVENTO,
@@ -59,7 +64,16 @@ export function EventoPessoaPagina() {
     conferir: Record<string, string> | null;
     ok: string;
   } | null>(null);
-  const [folha, setFolha] = useState<null | "convidar" | "impulsionar" | "portaria" | "ingresso" | "convidados">(null);
+  const [folha, setFolha] = useState<null | "convidar" | "impulsionar" | "portaria" | "ingresso" | "convidados" | "pagar" | "pedidos">(null);
+  // Pagamento direto ao anfitrião (075): pedido aberto para pagar e anexar o comprovante; pedidos para o anfitrião confirmar.
+  const [pedidoAberto, setPedidoAberto] = useState<string | null>(null);
+  const [entendi, setEntendi] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [pedidos, setPedidos] = useState<PedidoAnfitriao[] | null>(null);
+  const [decidindo, setDecidindo] = useState<string | null>(null);
+  const [agora, setAgora] = useState(Date.now());
+  const [recusando, setRecusando] = useState<string | null>(null);
+  const [motivo, setMotivo] = useState("");
   const [ingressoAberto, setIngressoAberto] = useState<string | null>(null);
   const [pacotes, setPacotes] = useState<Pacote[]>([]);
   const [leitura, setLeitura] = useState<{ ok: boolean; motivo?: string; nome?: string; foto_url?: string | null; cota?: string } | null>(null);
@@ -76,20 +90,47 @@ export function EventoPessoaPagina() {
     void carregar();
   }, [carregar]);
 
-  // Voltou do Mercado Pago (ingresso ou impulso).
+  // Relógio do prazo de 30 min para anexar o comprovante.
+  useEffect(() => {
+    if (folha !== "pagar") return;
+    const t = window.setInterval(() => setAgora(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [folha]);
+
+  const abrirPedidos = useCallback(async () => {
+    setFolha("pedidos");
+    setPedidos(null);
+    try {
+      setPedidos(await pedidosDoEvento(id));
+    } catch (e) {
+      setErro(mensagemDeErro(e));
+      setPedidos([]);
+    }
+  }, [id]);
+
+  // Notificação "enviou um comprovante" abre direto os pedidos.
+  useEffect(() => {
+    if (busca.get("pedidos") && ev?.sou_anfitriao) {
+      void abrirPedidos();
+      setBusca({}, { replace: true });
+    }
+  }, [busca, ev?.sou_anfitriao, abrirPedidos, setBusca]);
+
+  // Voltou do Mercado Pago (ingresso, impulso ou taxa de registro).
   useEffect(() => {
     const compra = busca.get("compra");
     const impulso = busca.get("impulso");
+    const registro = busca.get("registro");
     const mpId = busca.get("payment_id") ?? busca.get("collection_id");
-    if (!compra && !impulso && !busca.get("novo")) return;
-    if (compra || impulso) {
+    if (!compra && !impulso && !registro && !busca.get("novo")) return;
+    if (compra || impulso || registro) {
       setAviso("Conferindo o pagamento...");
       let n = 0;
       const tentar = async () => {
         n++;
-        const sit = await conferirVolta(compra ? "anfitriao" : "impulso", (compra ?? impulso)!, mpId);
+        const sit = await conferirVolta(compra ? "anfitriao" : impulso ? "impulso" : "registro", (compra ?? impulso ?? registro)!, mpId);
         if (sit === "aprovado" || sit === "ja_aprovado") {
-          setAviso(compra ? "Pagamento aprovado! Seu ingresso está aqui embaixo." : "Pronto! O evento está sendo impulsionado.");
+          setAviso(compra ? "Pagamento aprovado! Seu ingresso está aqui embaixo." : impulso ? "Pronto! O evento está sendo impulsionado." : "Pronto! Seu evento foi publicado e já pode vender.");
           void carregar();
         } else if (sit === "recusado" || busca.get("status") === "rejected") setAviso("O pagamento não foi aprovado. Tente de novo.");
         else if (n < 6) window.setTimeout(() => void tentar(), 3000);
@@ -135,19 +176,77 @@ export function EventoPessoaPagina() {
         setAviso("Presença confirmada! Seu ingresso está aqui embaixo.");
         await carregar();
       } else {
-        const compra = r.compra_id;
-        setPagamento({
-          valor: Number(r.total),
-          titulo: ev.titulo,
-          iniciar: (meio) => pagarCompraAnfitriao(compra, meio),
-          conferir: { anfitriao: compra },
-          ok: "Pagamento aprovado! Seu ingresso está aqui embaixo.",
-        });
+        // Pagamento direto ao anfitrião: abre a tela com a chave Pix e o envio do comprovante.
+        setQtd({});
+        await carregar();
+        abrirPagar(r.compra_id);
       }
     } catch (e) {
       setErro(mensagemDeErro(e));
     }
     setComprando(false);
+  };
+
+  function abrirPagar(compra: string) {
+    setPedidoAberto(compra);
+    setEntendi(false);
+    setAgora(Date.now());
+    setFolha("pagar");
+  }
+
+  const anexar = async (arquivo: File | undefined) => {
+    if (!arquivo || !pedidoAberto) return;
+    setErro("");
+    setEnviando(true);
+    try {
+      await enviarComprovante(pedidoAberto, arquivo);
+      setFolha(null);
+      setAviso("Comprovante enviado! O anfitrião vai conferir e você recebe o ingresso quando ele confirmar.");
+      void carregar();
+    } catch (e) {
+      setErro(mensagemDeErro(e));
+    }
+    setEnviando(false);
+  };
+
+  const pagarTaxa = () => {
+    const valor = Number(ev.painel?.registro?.valor ?? 0);
+    setErro("");
+    setPagamento({
+      valor,
+      titulo: `Registro · ${ev.titulo}`,
+      iniciar: (meio) => pagarRegistro(ev.id, meio),
+      conferir: { registro: ev.id },
+      ok: "Pronto! Seu evento foi publicado e já pode vender.",
+    });
+  };
+
+  const decidir = async (compra: string, aprovar: boolean) => {
+    if (!aprovar && motivo.trim().length < 3) return setErro("Escreva o motivo da recusa.");
+    setErro("");
+    setDecidindo(compra);
+    try {
+      await decidirPedido(compra, aprovar, aprovar ? undefined : motivo.trim());
+      setRecusando(null);
+      setMotivo("");
+      setPedidos(await pedidosDoEvento(ev.id));
+      void carregar();
+    } catch (e) {
+      setErro(mensagemDeErro(e));
+    }
+    setDecidindo(null);
+  };
+
+  const verComprovante = async (caminho: string) => {
+    const aba = window.open("", "_blank");
+    try {
+      const url = await linkComprovante(caminho);
+      if (aba) aba.location.href = url;
+      else window.location.href = url;
+    } catch (e) {
+      aba?.close();
+      setErro(mensagemDeErro(e));
+    }
   };
 
   const responder = async (r: "vou" | "talvez" | "nao_vou") => {
@@ -178,10 +277,10 @@ export function EventoPessoaPagina() {
   };
 
   const cancelar = async () => {
-    if (!window.confirm("Cancelar o evento? Quem pagou recebe o reembolso e os ingressos deixam de valer.")) return;
+    if (!window.confirm("Cancelar o evento? Os ingressos deixam de valer e todos são avisados. Devolver o dinheiro de quem pagou é responsabilidade sua.")) return;
     const { data, error } = await supabase.rpc("cancelar_evento_pessoa", { p_evento: ev.id });
     if (error) return setErro(mensagemDeErro(error));
-    setAviso(Number(data) > 0 ? `Evento cancelado. ${data} compra(s) entram para reembolso.` : "Evento cancelado.");
+    setAviso(Number(data) > 0 ? `Evento cancelado. ${data} compra(s) feitas pelo Mercado Pago entram para reembolso.` : "Evento cancelado. Lembre de devolver o valor a quem pagou.");
     void carregar();
   };
 
@@ -330,6 +429,41 @@ export function EventoPessoaPagina() {
           </section>
         )}
 
+        {/* Pedidos pagos por Pix direto, ainda sem ingresso */}
+        {!ev.sou_anfitriao && (ev.meus_pedidos ?? []).length > 0 && (
+          <section>
+            <h2 className="mb-2 font-semibold">Seus pedidos</h2>
+            <ul className="space-y-2">
+              {ev.meus_pedidos!.map((p) => (
+                <li key={p.id} className="cartao px-4 py-3 text-sm">
+                  <div className="flex items-center gap-3">
+                    {p.situacao === "aguardando" ? <Clock className="h-5 w-5 shrink-0 text-alerta" /> : p.situacao === "recusado" ? <X className="h-5 w-5 shrink-0 text-perigo" /> : <Ticket className="h-5 w-5 shrink-0 text-suave" />}
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium">{p.itens.map((i) => `${i.quantidade}× ${i.nome}`).join(" · ")}</span>
+                      <span className="block text-[12px] text-suave">
+                        {reais(p.total)} ·{" "}
+                        {p.situacao === "aguardando"
+                          ? "aguardando o anfitrião confirmar"
+                          : p.situacao === "recusado"
+                            ? "recusado pelo anfitrião"
+                            : p.situacao === "expirado"
+                              ? "prazo para enviar o comprovante acabou"
+                              : "falta enviar o comprovante"}
+                      </span>
+                    </span>
+                    {(p.situacao === "pendente" || p.situacao === "recusado") && !encerrado && (
+                      <button className="text-[13px] font-semibold text-destaque" onClick={() => abrirPagar(p.id)}>
+                        {p.situacao === "recusado" ? "Reenviar" : "Pagar"}
+                      </button>
+                    )}
+                  </div>
+                  {p.situacao === "recusado" && p.motivo_recusa && <p className="mt-2 rounded-lg bg-perigo/10 px-3 py-2 text-[12.5px] text-perigo">Motivo: {p.motivo_recusa}</p>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {/* Convite */}
         {!ev.sou_anfitriao && ev.meu_convite && !validos.length && !encerrado && (
           <section className="cartao p-4">
@@ -381,7 +515,11 @@ export function EventoPessoaPagina() {
                 })}
               </ul>
             )}
-            {ev.vendas_abertas && <p className="mt-2 text-[12px] text-suave">Pagamento pelo Mercado Pago (Pix ou cartão), direto para o anfitrião. Você pode desistir em até 7 dias da compra, antes do evento.</p>}
+            {ev.vendas_abertas && ev.cotas.some((c) => c.preco > 0) && (
+              <p className="mt-2 text-[12px] text-suave">
+                Pagamento direto ao anfitrião, por Pix. O RoVibes não recebe, não verifica e não devolve valores. O ingresso é liberado quando o anfitrião confirmar o seu comprovante.
+              </p>
+            )}
           </section>
         )}
 
@@ -389,6 +527,27 @@ export function EventoPessoaPagina() {
         {ev.sou_anfitriao && ev.painel && (
           <section className="space-y-3">
             <h2 className="font-semibold">Seu evento</h2>
+            {ev.painel.registro?.situacao === "pendente" && !encerrado && (
+              <div className="cartao border-alerta/50 p-4 text-sm">
+                <p className="font-semibold">Falta publicar</p>
+                <p className="mt-1 text-suave">
+                  Seu evento pago só aparece para outras pessoas depois da taxa de registro de{" "}
+                  <strong className="text-texto">{reais(Number(ev.painel.registro.valor ?? 0))}</strong>, paga ao RoVibes. A taxa não é devolvida.
+                </p>
+                <button className="botao-principal mt-3 h-11 w-full" onClick={pagarTaxa}>
+                  Pagar e publicar
+                </button>
+              </div>
+            )}
+            {!!ev.painel.aguardando && (
+              <button className="cartao flex w-full items-center gap-3 border-alerta/50 px-4 py-3 text-left text-sm" onClick={() => void abrirPedidos()}>
+                <Inbox className="h-5 w-5 text-alerta" />
+                <span className="flex-1 font-medium">
+                  {ev.painel.aguardando} {ev.painel.aguardando === 1 ? "comprovante para conferir" : "comprovantes para conferir"}
+                </span>
+                <span className="text-[13px] font-semibold text-destaque">Ver</span>
+              </button>
+            )}
             <div className="grid grid-cols-3 gap-2 text-center">
               <div className="cartao p-3">
                 <p className="text-[11px] text-suave">Ingressos</p>
@@ -403,11 +562,6 @@ export function EventoPessoaPagina() {
                 <p className="codigo text-lg font-semibold text-ok">{reais(Number(ev.painel.arrecadado) - Number(ev.painel.taxas))}</p>
               </div>
             </div>
-            {!ev.painel.mp_conectado && Number(ev.painel.arrecadado) > 0 && (
-              <Link to="/recebimentos" className="block rounded-lg bg-alerta/10 px-3 py-2 text-[12px] text-alerta">
-                Modo de teste: conecte seu Mercado Pago para receber de verdade →
-              </Link>
-            )}
             {!encerrado && (
               <div className="grid grid-cols-2 gap-2">
                 <button className="botao-principal h-11" onClick={() => setFolha("convidar")}>
@@ -426,6 +580,12 @@ export function EventoPessoaPagina() {
                   <Users className="h-4 w-4" />
                   Convidados ({ev.painel.convidados.length})
                 </button>
+                {ev.cotas.some((c) => c.preco > 0) && (
+                  <button className="botao h-11" onClick={() => void abrirPedidos()}>
+                    <Inbox className="h-4 w-4" />
+                    Pedidos{ev.painel.aguardando ? ` (${ev.painel.aguardando})` : ""}
+                  </button>
+                )}
                 <Link to={`/eventos/${ev.id}/editar`} className="botao h-11">
                   <Pencil className="h-4 w-4" />
                   Editar
@@ -458,6 +618,149 @@ export function EventoPessoaPagina() {
             <p className="codigo text-lg font-semibold tracking-widest">{ingressoAberto}</p>
             <p className="text-center text-sm text-suave">Mostre para o anfitrião na entrada. O ingresso é seu (nominal).</p>
           </div>
+        </Folha>
+      )}
+
+      {folha === "pagar" &&
+        pedidoAberto &&
+        (() => {
+          const p = ev.meus_pedidos?.find((x) => x.id === pedidoAberto);
+          const resta = p && p.situacao === "pendente" ? Math.max(0, new Date(p.expira_em).getTime() - agora) : null;
+          const mm = resta == null ? "" : `${String(Math.floor(resta / 60000)).padStart(2, "0")}:${String(Math.floor((resta % 60000) / 1000)).padStart(2, "0")}`;
+          return (
+            <Folha titulo="Pagar ao anfitrião" fechar={() => setFolha(null)}>
+              {!p || !ev.pix?.chave ? (
+                <p className="text-sm text-suave">Este pedido não está mais disponível.</p>
+              ) : (
+                <div className="space-y-3 text-sm">
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-suave">{p.itens.map((i) => `${i.quantidade}× ${i.nome}`).join(" · ")}</span>
+                    <span className="codigo text-lg font-semibold">{reais(p.total)}</span>
+                  </div>
+                  <div className="rounded-xl border border-borda p-3">
+                    <p className="rotulo">Chave Pix</p>
+                    <div className="mt-1 flex items-center gap-2">
+                      <span className="codigo min-w-0 flex-1 break-all font-medium">{ev.pix.chave}</span>
+                      <button
+                        className="botao h-8 px-2.5 text-[12px]"
+                        onClick={() => void navigator.clipboard?.writeText(ev.pix!.chave!).then(() => setAviso("Chave Pix copiada."))}
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        Copiar
+                      </button>
+                    </div>
+                    <p className="mt-2 text-[12.5px] text-suave">
+                      Titular: <strong className="text-texto">{ev.pix.titular}</strong>. Confira o nome no seu banco antes de pagar.
+                    </p>
+                  </div>
+                  {resta != null && (
+                    <p className={clsx("flex items-center gap-2 text-[13px]", resta < 5 * 60000 ? "text-perigo" : "text-suave")}>
+                      <Clock className="h-4 w-4" />
+                      {resta > 0 ? `Seu lugar fica reservado por ${mm}. Envie o comprovante nesse prazo.` : "O prazo acabou. Faça um novo pedido."}
+                    </p>
+                  )}
+                  {p.situacao === "recusado" && p.motivo_recusa && <p className="rounded-lg bg-perigo/10 px-3 py-2 text-[12.5px] text-perigo">Recusado: {p.motivo_recusa}</p>}
+                  <p className="rounded-xl bg-alerta/10 px-3 py-2.5 text-[12.5px] leading-relaxed text-alerta">
+                    Você paga direto ao anfitrião. O RoVibes não recebe, não verifica e não devolve valores. Pedidos de reembolso são tratados com o anfitrião.
+                  </p>
+                  <label className="flex items-start gap-2 text-[13px]">
+                    <input type="checkbox" className="mt-0.5" checked={entendi} onChange={(e) => setEntendi(e.target.checked)} />
+                    Entendi que o pagamento é feito direto ao anfitrião.
+                  </label>
+                  <label className={clsx("botao-principal h-12 w-full cursor-pointer", (!entendi || enviando || resta === 0) && "pointer-events-none opacity-50")}>
+                    <Paperclip className="h-4 w-4" />
+                    {enviando ? "Enviando..." : "Já paguei · anexar comprovante"}
+                    <input
+                      type="file"
+                      accept="image/*,application/pdf"
+                      className="hidden"
+                      disabled={!entendi || enviando || resta === 0}
+                      onChange={(e) => {
+                        void anexar(e.target.files?.[0]);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                  <p className="text-center text-[11.5px] text-suave">Foto ou PDF do comprovante. Só você e o anfitrião veem.</p>
+                  {erro && <p className="rounded-lg bg-perigo/10 px-3 py-2 text-perigo">{erro}</p>}
+                </div>
+              )}
+            </Folha>
+          );
+        })()}
+
+      {folha === "pedidos" && (
+        <Folha
+          titulo="Pedidos por Pix"
+          fechar={() => {
+            setFolha(null);
+            setRecusando(null);
+          }}
+        >
+          {pedidos === null ? (
+            <p className="text-sm text-suave">Carregando...</p>
+          ) : pedidos.length === 0 ? (
+            <p className="text-sm text-suave">Nenhum pedido por enquanto.</p>
+          ) : (
+            <ul className="space-y-3">
+              {pedidos.map((p) => (
+                <li key={p.id} className="rounded-xl border border-borda p-3 text-sm">
+                  <div className="flex items-center gap-2">
+                    <Avatar nome={p.comprador.nome} foto={p.comprador.foto_url} tamanho="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium">{p.comprador.nome}</span>
+                      <span className="block text-[12px] text-suave">{p.itens.map((i) => `${i.quantidade}× ${i.nome}`).join(" · ")}</span>
+                    </span>
+                    <span className="codigo font-semibold">{reais(p.total)}</span>
+                  </div>
+                  {p.comprovante && (
+                    <button className="botao mt-2 h-9 w-full text-[13px]" onClick={() => void verComprovante(p.comprovante!)}>
+                      <FileText className="h-4 w-4" />
+                      Ver comprovante
+                    </button>
+                  )}
+                  {p.situacao === "aguardando" ? (
+                    recusando === p.id ? (
+                      <div className="mt-2 space-y-2">
+                        <textarea className="entrada min-h-[70px]" maxLength={200} placeholder="Motivo (a pessoa vai ver)" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+                        <div className="grid grid-cols-2 gap-2">
+                          <button className="botao h-10" onClick={() => setRecusando(null)}>
+                            Voltar
+                          </button>
+                          <button className="botao h-10 text-perigo" disabled={decidindo === p.id} onClick={() => void decidir(p.id, false)}>
+                            Recusar
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mt-2 grid grid-cols-2 gap-2">
+                        <button
+                          className="botao h-10 text-perigo"
+                          onClick={() => {
+                            setRecusando(p.id);
+                            setMotivo("");
+                          }}
+                        >
+                          <X className="h-4 w-4" />
+                          Recusar
+                        </button>
+                        <button className="botao-principal h-10" disabled={decidindo === p.id} onClick={() => void decidir(p.id, true)}>
+                          <Check className="h-4 w-4" />
+                          Confirmar
+                        </button>
+                      </div>
+                    )
+                  ) : (
+                    <p className={clsx("mt-2 text-[12.5px]", p.situacao === "pago" ? "text-ok" : "text-perigo")}>
+                      {p.situacao === "pago" ? "Confirmado · ingresso liberado" : `Recusado${p.motivo_recusa ? `: ${p.motivo_recusa}` : ""}`}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-3 text-[11.5px] text-suave">Confirme só depois de ver o valor na sua conta. Ao confirmar, o ingresso com QR é liberado para a pessoa.</p>
+          {erro && <p className="mt-2 rounded-lg bg-perigo/10 px-3 py-2 text-sm text-perigo">{erro}</p>}
         </Folha>
       )}
 

@@ -1,5 +1,6 @@
 import type { MeioPagamento, PixGerado } from "@/components/Pagamento";
 import { supabase } from "./supabase";
+import { reduzirImagem } from "./imagens";
 
 export type TipoEventoPessoa = "churrasco" | "aniversario" | "comemoracao" | "festa" | "outro";
 export type VisibilidadeEvento = "convidados" | "amigos" | "publico";
@@ -31,6 +32,8 @@ export interface Pacote {
 export interface RegrasEventos {
   ativo: boolean;
   taxa_pct: number;
+  /** Taxa fixa para publicar evento pago (atualização 075). */
+  taxa_registro?: number;
   preco_min: number;
   preco_max: number;
   max_ingressos: number;
@@ -82,6 +85,10 @@ export interface EventoPessoa {
   vendas_abertas: boolean;
   max_por_compra: number;
   taxa_pct: number;
+  /** Chave Pix do anfitrião: só para o anfitrião e para quem tem pedido aberto (075). */
+  pix?: { chave: string | null; titular: string | null } | null;
+  /** Pedidos pagos por Pix direto que ainda não viraram ingresso (075). */
+  meus_pedidos?: PedidoMeu[];
   cotas: CotaEvento[];
   meus_ingressos: { id: string; codigo: string; situacao: "valido" | "usado" | "cancelado"; cota: string | null; preco: number }[];
   meu_convite: "convidado" | "vou" | "talvez" | "nao_vou" | null;
@@ -95,7 +102,71 @@ export interface EventoPessoa {
     convidados: (PessoaMini & { situacao: string; ingressos: number })[];
     compradores: PessoaMini[];
     mp_conectado: boolean;
+    aguardando?: number;
+    registro?: { situacao: "nao_exige" | "pendente" | "pago" | "isento"; valor: number | null };
   } | null;
+}
+
+export interface ItemPedido {
+  cota_id: string;
+  nome: string;
+  preco: number;
+  quantidade: number;
+}
+
+export interface PedidoMeu {
+  id: string;
+  situacao: "pendente" | "aguardando" | "recusado" | "expirado";
+  total: number;
+  itens: ItemPedido[];
+  expira_em: string;
+  motivo_recusa: string | null;
+}
+
+export interface PedidoAnfitriao {
+  id: string;
+  situacao: "aguardando" | "recusado" | "pago";
+  total: number;
+  itens: ItemPedido[];
+  comprovante: string | null;
+  comprovante_em: string | null;
+  motivo_recusa: string | null;
+  criado_em: string;
+  comprador: PessoaMini;
+}
+
+const erro075 = (e: { message: string }) => (/function|schema cache|relation|bucket/i.test(e.message) ? new Error("Falta aplicar a atualização 075 do banco.") : new Error(e.message));
+
+/** Quem comprou anexa o comprovante do Pix (foto ou PDF, arquivo privado: só ele e o anfitrião veem). */
+export async function enviarComprovante(compra: string, arquivo: File) {
+  const pdf = arquivo.type === "application/pdf" || /\.pdf$/i.test(arquivo.name);
+  if (!pdf && !arquivo.type.startsWith("image/")) throw new Error("Envie uma foto ou um PDF do comprovante.");
+  const corpo: Blob = pdf ? arquivo : await reduzirImagem(arquivo, 1600);
+  if (corpo.size > 8 * 1024 * 1024) throw new Error("Arquivo grande demais (máximo 8 MB).");
+  const caminho = `${compra}/${crypto.randomUUID()}.${pdf ? "pdf" : "jpg"}`;
+  const { error: e1 } = await supabase.storage.from("comprovantes").upload(caminho, corpo, { contentType: pdf ? "application/pdf" : "image/jpeg" });
+  if (e1) throw erro075(e1);
+  const { error } = await supabase.rpc("enviar_comprovante", { p_compra: compra, p_arquivo: caminho });
+  if (error) throw erro075(error);
+}
+
+/** Link temporário (10 min) para abrir o comprovante. */
+export async function linkComprovante(caminho: string) {
+  const { data, error } = await supabase.storage.from("comprovantes").createSignedUrl(caminho, 600);
+  if (error || !data) throw new Error("Não foi possível abrir o comprovante.");
+  return data.signedUrl;
+}
+
+export async function pedidosDoEvento(evento: string): Promise<PedidoAnfitriao[]> {
+  const { data, error } = await supabase.rpc("pedidos_evento_pessoa", { p_evento: evento });
+  if (error) throw erro075(error);
+  return ((data ?? []) as PedidoAnfitriao[]).map((p) => ({ ...p, total: Number(p.total) }));
+}
+
+export async function decidirPedido(compra: string, aprovar: boolean, motivo?: string) {
+  const { data, error } = await supabase.rpc("decidir_pedido_anfitriao", { p_compra: compra, p_aprovar: aprovar, p_motivo: motivo ?? null });
+  if (error) throw erro075(error);
+  return data as string;
 }
 
 const erroDe = (e: { message: string }) => (/function|schema cache|relation/i.test(e.message) ? new Error("Falta aplicar a atualização 037 do banco.") : new Error(e.message));
@@ -104,7 +175,7 @@ export async function buscarRegras(): Promise<RegrasEventos | null> {
   const { data, error } = await supabase.rpc("regras_eventos_app");
   if (error || !data) return null;
   const r = data as RegrasEventos;
-  return { ...r, taxa_pct: Number(r.taxa_pct), preco_min: Number(r.preco_min), preco_max: Number(r.preco_max), pacotes: r.pacotes.map((p) => ({ ...p, preco: Number(p.preco) })) };
+  return { ...r, taxa_pct: Number(r.taxa_pct), taxa_registro: r.taxa_registro == null ? undefined : Number(r.taxa_registro), preco_min: Number(r.preco_min), preco_max: Number(r.preco_max), pacotes: r.pacotes.map((p) => ({ ...p, preco: Number(p.preco) })) };
 }
 
 export async function buscarEventoPessoa(id: string): Promise<EventoPessoa | null> {
@@ -112,7 +183,11 @@ export async function buscarEventoPessoa(id: string): Promise<EventoPessoa | nul
   if (error) throw erroDe(error);
   if (!data) return null;
   const e = data as EventoPessoa;
-  return { ...e, cotas: e.cotas.map((c) => ({ ...c, preco: Number(c.preco) })) };
+  return {
+    ...e,
+    cotas: e.cotas.map((c) => ({ ...c, preco: Number(c.preco) })),
+    meus_pedidos: (e.meus_pedidos ?? []).map((p) => ({ ...p, total: Number(p.total) })),
+  };
 }
 
 export async function salvarEventoPessoa(id: string | null, dados: Record<string, unknown>, cotas: { id?: string; nome: string; descricao?: string; preco: string; quantidade: string }[], termosVersao: number | null) {
@@ -145,9 +220,10 @@ async function chamarPagamento(corpo: Record<string, unknown>): Promise<{ url?: 
 
 export const pagarCompraAnfitriao = (compra: string, meio: MeioPagamento = "cartao") => chamarPagamento({ compra, meio });
 export const pagarImpulso = (evento: string, pacote: string, meio: MeioPagamento = "cartao") => chamarPagamento({ evento, pacote, meio });
+export const pagarRegistro = (evento: string, meio: MeioPagamento = "pix") => chamarPagamento({ registro: evento, meio });
 
 /** Ao voltar do Mercado Pago: pede ao servidor para conferir o pagamento. */
-export async function conferirVolta(tipo: "anfitriao" | "impulso", id: string, mpId: string | null) {
+export async function conferirVolta(tipo: "anfitriao" | "impulso" | "registro", id: string, mpId: string | null) {
   if (!mpId) return null;
   const { data } = await supabase.functions.invoke("mp-webhook", { body: { [tipo]: id, payment_id: mpId, type: "payment" } });
   return (data as { situacao?: string } | null)?.situacao ?? null;
