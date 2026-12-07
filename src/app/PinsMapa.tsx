@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { ComponentProps, useLayoutEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import { Marker, useMapEvents } from "react-leaflet";
 import type { Amigos } from "@/lib/agora";
@@ -33,8 +33,8 @@ const POSICOES = [
 
 const cacheIcones = new Map<string, L.DivIcon>();
 
-function montarIcone(l: Lugar, h: number, amigos: Amigos | undefined, opts: { foco: boolean; apagado: boolean; comNome: boolean; aoVivo?: boolean }) {
-  const chave = [l.id, l.logo_url, l.nome, h, opts.foco, opts.apagado, opts.comNome, opts.aoVivo, amigos?.identificados, amigos?.anonimos, ...(amigos?.pessoas ?? []).map((p) => p.id)].join("|");
+function montarIcone(l: Lugar, h: number, amigos: Amigos | undefined, opts: { foco: boolean; comNome: boolean; aoVivo?: boolean }) {
+  const chave = [l.id, l.logo_url, l.nome, h, opts.foco, opts.comNome, opts.aoVivo, amigos?.identificados, amigos?.anonimos, ...(amigos?.pessoas ?? []).map((p) => p.id)].join("|");
   const pronto = cacheIcones.get(chave);
   if (pronto) return pronto;
   if (cacheIcones.size > 800) cacheIcones.clear();
@@ -43,7 +43,7 @@ function montarIcone(l: Lugar, h: number, amigos: Amigos | undefined, opts: { fo
   return icone;
 }
 
-function criarIcone(l: Lugar, h: number, amigos: Amigos | undefined, opts: { foco: boolean; apagado: boolean; comNome: boolean; aoVivo?: boolean }) {
+function criarIcone(l: Lugar, h: number, amigos: Amigos | undefined, opts: { foco: boolean; comNome: boolean; aoVivo?: boolean }) {
   const w = Math.round(h * 0.75);
   const pessoas = amigos?.pessoas ?? [];
   const extra = (amigos ? amigos.identificados - Math.min(pessoas.length, 3) + amigos.anonimos : 0);
@@ -67,8 +67,9 @@ function criarIcone(l: Lugar, h: number, amigos: Amigos | undefined, opts: { foc
     opts.comNome ? `<span class="pin-nome">${esc(l.nome)}</span>` : ""
   }</span>`;
   return L.divIcon({
-    className: `pin-rovibes pin-lugar${opts.foco ? " pin-foco" : ""}${opts.apagado ? " pin-apagado" : ""}${opts.aoVivo ? " pin-ao-vivo" : ""}`,
-    html: `<img loading="lazy" class="pin-marca" src="/marca/rovibes-pin.webp" alt="" width="${w}" height="${h}" draggable="false" />${htmlAmigos}${etiqueta}`,
+    className: `pin-rovibes pin-lugar${opts.foco ? " pin-foco" : ""}${opts.aoVivo ? " pin-ao-vivo" : ""}`,
+    // pin-corpo: escala e transparência do filtro animadas por CSS (o ícone não é recriado ao trocar de filtro).
+    html: `<div class="pin-corpo" style="width:${w}px;height:${h}px"><img loading="lazy" class="pin-marca" src="/marca/rovibes-pin.webp" alt="" width="${w}" height="${h}" draggable="false" />${htmlAmigos}${etiqueta}</div>`,
     iconSize: [w, h],
     iconAnchor: [w / 2, h],
   });
@@ -115,16 +116,17 @@ export function PinsLugares({
         const foco = l.id === selecionado;
         const realce = !foco && !!destaque?.(l);
         const fora = apagado(l);
-        const base = alturaPin(a?.presentes ?? 0, maximo);
-        const h = Math.round(filtrando ? base * (fora ? 0.8 : 1.2) : base) + (foco ? 8 : realce ? 6 : 0);
-        const icone = montarIcone(l, h, a, { foco, apagado: fora, comNome: comNome || foco || realce, aoVivo: !!aoVivo?.has(l.id) });
+        const h = alturaPin(a?.presentes ?? 0, maximo) + (foco ? 8 : realce ? 6 : 0);
+        const icone = montarIcone(l, h, a, { foco, comNome: comNome || foco || realce, aoVivo: !!aoVivo?.has(l.id) });
         return (
-          <Marker
+          <PinLugar
             key={l.id}
+            escala={filtrando ? (fora ? 0.8 : 1.2) : 1}
+            fora={fora}
             position={[l.latitude!, l.longitude!]}
             icon={icone}
             title={l.nome}
-            zIndexOffset={foco ? 2000 : realce ? 1500 : Math.round(h * 10) + (filtrando && !fora ? 1000 : 0)}
+            zIndexOffset={foco ? 2000 : realce ? 1500 : Math.round(h * 10) + (filtrando ? (fora ? -1000 : 1000) : 0)}
             bubblingMouseEvents={false}
             eventHandlers={{
               click: (e) => {
@@ -138,4 +140,16 @@ export function PinsLugares({
       })}
     </>
   );
+}
+
+/** Marcador de lugar que anima (cresce/encolhe e esmaece) ao trocar de filtro, sem recriar o ícone. */
+function PinLugar({ escala, fora, ...props }: { escala: number; fora: boolean } & ComponentProps<typeof Marker>) {
+  const ref = useRef<L.Marker | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current?.getElement();
+    if (!el) return;
+    el.style.setProperty("--escala", String(escala));
+    el.classList.toggle("pin-apagado", fora);
+  }, [escala, fora, props.icon]);
+  return <Marker ref={ref} {...props} />;
 }
