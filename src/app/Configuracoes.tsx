@@ -23,7 +23,6 @@ import {
   Trash2,
   UserRound,
   Volume2,
-  Wallet,
   Wine,
   X,
 } from "lucide-react";
@@ -401,7 +400,6 @@ export function Configuracoes({ fechar }: { fechar: () => void }) {
                 estado={eventos != null ? (eventos ? `${eventos} ativo${eventos > 1 ? "s" : ""}` : "Nenhum") : undefined}
                 onClick={() => ir("/eventos/meus")}
               />
-              <Linha icone={<Wallet />} cor="bg-[#009EE3]/15 text-[#009EE3]" nome="Recebimentos" estado="Mercado Pago" onClick={() => ir("/recebimentos")} />
             </>
           )}
 
