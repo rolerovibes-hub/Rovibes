@@ -30,11 +30,11 @@
 
 .dark {
   --fundo: 0 0 0;
-  --superficie: 34 41 55;
-  --elevado: 43 51 67;
-  --borda: 56 66 85;
+  --superficie: 29 16 41;
+  --elevado: 45 26 64;
+  --borda: 69 40 95;
   --texto: 230 233 240;
-  --suave: 158 167 185;
+  --suave: 181 163 204;
   --marca: 124 58 237;
   --marca-texto: 255 255 255;
   --destaque: 196 181 253;
