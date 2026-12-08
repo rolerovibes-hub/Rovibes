@@ -1,0 +1,25 @@
+name: diag-video
+on:
+  push:
+    branches: [diag-video]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: sudo apt-get -qq install -y ffmpeg >/dev/null
+      - run: |
+          for u in "https://midia.rovibes.com.br/m/u/2869ddc9-151d-43ea-a762-0378cdf4aee8/publicacao/post-20d62f2b-eddd-44c5-9a42-8a84652be152/video.mp4" "https://midia.rovibes.com.br/m/u/78289f8a-ecce-4a42-b54f-004342955be8/publicacao/post-0becee75-5f76-46e2-8ffd-0dfb22eb100f/video.mp4"; do
+            echo "=== video"; curl -sI "$u" | grep -iE "^(content-type|content-length|accept-ranges|cache-control)"
+            curl -s -o v.mp4 "$u"; ls -l v.mp4 | awk '{print $5}'
+            ffprobe -v error -show_entries format=duration,bit_rate,format_name:stream=codec_name,codec_type,width,height,r_frame_rate,avg_frame_rate,nb_frames,start_time,duration -of compact v.mp4
+            echo "top-level boxes:"; python3 -c "
+          import struct
+          d=open('v.mp4','rb').read();i=0;o=[]
+          while i<len(d)-8:
+              n,t=struct.unpack('>I4s',d[i:i+8]);o.append(t.decode('latin1'))
+              if n<8:break
+              i+=n
+          print(' '.join(o[:12]),'... total',len(o))"
+            ffprobe -v error -select_streams v -show_entries packet=pts_time -of csv=p=0 v.mp4 | awk 'NR<=3||NR%60==0' | head -12
+            ffprobe -v error -select_streams a -show_entries packet=pts_time -of csv=p=0 v.mp4 | tail -1
+          done
