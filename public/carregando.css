@@ -1,7 +1,7 @@
 /* Tela de carregamento do RoVibes: vidro fosco por cima do app + pin 3D com o degradê da marca correndo.
    Usada pelo index.html (abertura do app) e pelo componente <Carregando />. */
 :root { --rv-pin: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNTAgMjAwIj48cGF0aCBmaWxsPSIjZmZmIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik03OS41IDE5My41IFE3NSAxOTkuNSA3MC41IDE5My41IEwxMiAxMTMgQTc0IDc0IDAgMSAxIDEzOCAxMTMgWiBNNzUgMTQgQTYwIDYwIDAgMSAwIDc1LjAxIDE0IFoiLz48cGF0aCBmaWxsPSIjZmZmIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0zNyA1MC41IEgxMTMgUTExNiA1MC41IDExNCA1My41IEw3OC41IDg5IFYxMTcuNSBIOTAgUTkzIDExNy41IDkzIDEyMC43NSBROTMgMTI0IDkwIDEyNCBINjAgUTU3IDEyNCA1NyAxMjAuNzUgUTU3IDExNy41IDYwIDExNy41IEg3MS41IFY4OSBMMzYgNTMuNSBRMzQgNTAuNSAzNyA1MC41IFogTTQ2LjUgNTguNSBIMTAzLjUgTDc1IDg3IFoiLz48cGF0aCBkPSJNODguNSA0Ni41IEw5OS41IDM2IiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNC41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4K); --rv-vidro: rgba(244, 245, 248, 0.5); --rv-texto: rgb(93, 102, 122); }
-html.dark { --rv-vidro: rgba(26, 31, 43, 0.52); --rv-texto: rgb(158, 167, 185); }
+html.dark { --rv-vidro: rgba(0, 0, 0, 0.52); --rv-texto: rgb(158, 167, 185); }
 
 .rv-carregando {
   position: fixed; inset: 0; z-index: 60;
@@ -80,4 +80,4 @@ html.dark .rv-sombra { background: radial-gradient(closest-side, rgba(0, 0, 0, 0
 
 /* Fundo antes do app carregar (o Tailwind assume depois, com as mesmas cores). */
 body { margin: 0; background: #f4f5f8; }
-html.dark body { background: #1a1f2b; }
+html.dark body { background: #000; }

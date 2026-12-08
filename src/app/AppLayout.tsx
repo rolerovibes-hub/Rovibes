@@ -163,7 +163,7 @@ function Estrutura() {
       <nav
         aria-label="Navegação principal"
         hidden={telaDeFluxo}
-        className={clsx("pb-seguro relative z-30 w-full shrink-0 border-t", vibecut ? "dark border-white/10 bg-black" : "border-borda bg-superficie")}
+        className={clsx("pb-seguro relative z-30 w-full shrink-0 border-t", vibecut ? "dark border-white/10 bg-black" : "border-borda bg-superficie dark:border-superficie dark:bg-fundo")}
       >
         <ul className="grid grid-cols-5">
           {ABAS.map(({ para, nome, icone: Icone, fim, central }) => (
