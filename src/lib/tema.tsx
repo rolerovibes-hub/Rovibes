@@ -19,7 +19,7 @@ export function TemaProvider({ children }: { children: ReactNode }) {
     const aplicar = (escuro: boolean) => {
       raiz.classList.toggle("dark", escuro);
       setEscuro(escuro);
-      meta?.setAttribute("content", escuro ? "#0B0C10" : "#F4F5F8");
+      meta?.setAttribute("content", escuro ? "#000000" : "#F4F5F8");
     };
     if (tema !== "sistema") {
       aplicar(tema === "escuro");

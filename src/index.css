@@ -29,7 +29,7 @@
 }
 
 .dark {
-  --fundo: 11 12 16;
+  --fundo: 0 0 0;
   --superficie: 34 41 55;
   --elevado: 43 51 67;
   --borda: 56 66 85;
