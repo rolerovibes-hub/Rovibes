@@ -18,7 +18,7 @@ import { useResumos } from "./presenca";
 import { alternarCurtida, buscarFeed, buscarStories, seguirLugar, buscarStoriesPessoas, GrupoStories, PublicacaoApp, tempoAtras } from "./conteudo";
 import { NovoStory } from "./NovoStory";
 import { VisorStories } from "./VisorStories";
-import { CartaoSugestao, chaveSugestao, montarSugestoes, Sugestao } from "./FeedSugestoes";
+import { CartaoSugestao, chaveSugestao, montarSugestoes, Pilar, pesosDosPilares, Sugestao } from "./FeedSugestoes";
 import { EventoParaMim, eventosParaMim } from "@/lib/eventosPessoa";
 import { VideoPost } from "@/components/VideoPost";
 
@@ -160,6 +160,20 @@ export function Feed() {
   // Lugares e eventos que entram no meio das publicações.
   const [recomendados, setRecomendados] = useState<{ estabelecimento_id: string; motivos: string[]; evento_nome: string | null; distancia_m: number | null }[]>([]);
   const [daGalera, setDaGalera] = useState<EventoParaMim[]>([]);
+  // Pilares do algoritmo (atualização 078): conhecido, novo com afinidade, possibilidade.
+  const [afinidade, setAfinidade] = useState<{ estabelecimento_id: string; pilar: Pilar | null; afinidade: number; conhecimento: number; qualidade: number; motivo: string | null }[]>([]);
+  const [contaNova, setContaNova] = useState(false);
+  useEffect(() => {
+    void supabase.auth.getUser().then(({ data }) => {
+      const criada = data.user?.created_at ? new Date(data.user.created_at).getTime() : 0;
+      setContaNova(!!criada && Date.now() - criada < 7 * 86400 * 1000);
+    });
+  }, []);
+  useEffect(() => {
+    void supabase
+      .rpc("minha_afinidade_lugares", { p_lat: pos?.[0] ?? null, p_lng: pos?.[1] ?? null })
+      .then(({ data, error }) => setAfinidade(error ? [] : ((data ?? []) as typeof afinidade)));
+  }, [pos]);
   useEffect(() => {
     void supabase
       .rpc("recomendados", { p_lat: pos?.[0] ?? null, p_lng: pos?.[1] ?? null, p_limite: 10 })
@@ -183,8 +197,38 @@ export function Feed() {
       });
     const destaque: Sugestao[] = eventos.filter((e) => new Date(e.inicio).getTime() - agora < 7 * 86400 * 1000).slice(0, 6).map((e) => ({ tipo: "evento", evento: e }));
     const galera: Sugestao[] = daGalera.slice(0, 6).map((e) => ({ tipo: "galera", evento: e }));
+    // Com os pilares: os lugares seguem a proporção do momento (base 40/40/20) e cada cartão diz o motivo.
+    const comPilar = afinidade.filter((a) => a.pilar && porId.has(a.estabelecimento_id));
+    if (comPilar.length) {
+      const filas: Record<Pilar, Sugestao[]> = { conhecido: [], afinidade: [], possibilidade: [] };
+      const ordem: Record<Pilar, (a: (typeof comPilar)[number]) => number> = {
+        conhecido: (a) => a.conhecimento + emAlta.peso(porId.get(a.estabelecimento_id)!) / 10,
+        afinidade: (a) => a.afinidade,
+        possibilidade: (a) => a.qualidade,
+      };
+      for (const p of ["conhecido", "afinidade", "possibilidade"] as Pilar[])
+        filas[p] = comPilar
+          .filter((a) => a.pilar === p)
+          .sort((x, y) => ordem[p](y) - ordem[p](x))
+          .map((a) => {
+            const l = porId.get(a.estabelecimento_id)!;
+            return { tipo: "perto", lugar: l, resumo: resumos.get(l.id), distancia: dist(l), destaque: eventoHoje.get(l.id) ?? null, pilar: p, motivo: a.motivo };
+          });
+      const pesos = pesosDosPilares(contaNova);
+      const vez: Record<Pilar, number> = { conhecido: 0, afinidade: 0, possibilidade: 0 };
+      const lugares: Sugestao[] = [];
+      while (lugares.length < 12) {
+        const n = lugares.length + 1;
+        const livres = (Object.keys(filas) as Pilar[]).filter((p) => vez[p] < filas[p].length);
+        if (!livres.length) break;
+        const p = livres.sort((a, b) => pesos[b] * n - vez[b] - (pesos[a] * n - vez[a]))[0];
+        lugares.push(filas[p][vez[p]++]);
+      }
+      // Os dois espaços de lugar da sequência (perto e combina) recebem a mesma fila, alternando.
+      return montarSugestoes({ perto: lugares.filter((_, i) => i % 2 === 0), evento: destaque, combina: lugares.filter((_, i) => i % 2 === 1), galera });
+    }
     return montarSugestoes({ perto, evento: destaque, combina, galera });
-  }, [lugares, eventos, emAlta, resumos, dist, recomendados, daGalera]);
+  }, [lugares, eventos, emAlta, resumos, dist, recomendados, daGalera, afinidade, contaNova]);
 
   // Pessoas que eu já sigo (ou pedi para seguir): sem o botão Seguir.
   const [sigoPessoas, setSigoPessoas] = useState<Set<string>>(new Set());

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import clsx from "clsx";
-import { ArrowRight, CalendarDays, Flame, MapPin, Music2, Navigation, PartyPopper, Sparkles, Star, Store, Users } from "lucide-react";
+import { ArrowRight, CalendarDays, Compass, Flame, Heart, MapPin, Music2, Navigation, PartyPopper, Sparkles, Star, Store, Users } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { alternarInteresse, InteresseEvento, interesseEvento } from "@/lib/eventos";
 import { dataEvento, EventoParaMim, NOME_TIPO } from "@/lib/eventosPessoa";
@@ -10,10 +10,32 @@ import { EventoResumo, km, Lugar, quando } from "./dados";
 
 /** Cartões de lugares e eventos que entram no meio das publicações do Feed. */
 export type Sugestao =
-  | { tipo: "perto"; lugar: Lugar; resumo?: Resumo; distancia: number | null; destaque: string | null }
+  | { tipo: "perto"; lugar: Lugar; resumo?: Resumo; distancia: number | null; destaque: string | null; pilar?: Pilar; motivo?: string | null }
   | { tipo: "combina"; lugar: Lugar; motivos: string[]; destaque: string | null; distancia: number | null }
   | { tipo: "evento"; evento: EventoResumo }
   | { tipo: "galera"; evento: EventoParaMim };
+
+/** Os 3 pilares do algoritmo: dos seus lugares, novo que combina com você, algo diferente. */
+export type Pilar = "conhecido" | "afinidade" | "possibilidade";
+const PILAR = {
+  conhecido: { titulo: "Dos seus lugares", icone: Heart, selo: "bg-marca/10 text-destaque" },
+  afinidade: { titulo: "Combina com você", icone: Sparkles, selo: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
+  possibilidade: { titulo: "Que tal algo diferente?", icone: Compass, selo: "bg-amber-500/15 text-amber-700 dark:text-amber-400" },
+} as const;
+
+/**
+ * Proporção dos pilares no momento (plano do algoritmo):
+ * base 40/40/20 · conta nova (até 7 dias) 10/50/40 · sexta e sábado, 18h às 2h, 30/45/25 · segunda a quinta, 9h às 18h, 55/35/10.
+ */
+export function pesosDosPilares(contaNova: boolean, agora = new Date()): Record<Pilar, number> {
+  if (contaNova) return { conhecido: 0.1, afinidade: 0.5, possibilidade: 0.4 };
+  const dia = agora.getDay();
+  const hora = agora.getHours();
+  const noiteDeFimDeSemana = ((dia === 5 || dia === 6) && hora >= 18) || ((dia === 6 || dia === 0) && hora < 2);
+  if (noiteDeFimDeSemana) return { conhecido: 0.3, afinidade: 0.45, possibilidade: 0.25 };
+  if (dia >= 1 && dia <= 4 && hora >= 9 && hora < 18) return { conhecido: 0.55, afinidade: 0.35, possibilidade: 0.1 };
+  return { conhecido: 0.4, afinidade: 0.4, possibilidade: 0.2 };
+}
 
 export const chaveSugestao = (s: Sugestao) => (s.tipo === "perto" || s.tipo === "combina" ? `${s.tipo}-${s.lugar.id}` : `${s.tipo}-${s.evento.id}`);
 
@@ -53,9 +75,13 @@ function CartaoLugar({ s }: { s: Extract<Sugestao, { tipo: "perto" | "combina" }
   const mov = s.tipo === "perto" ? s.resumo?.movimento : null;
   const vibe =
     mov === "cheio" ? "Bombando agora" : mov === "moderado" ? "Movimentado agora" : s.tipo === "perto" && (s.resumo?.pessoas_2h ?? 0) > 0 ? "Tem vibe por aqui" : null;
+  const pilar = s.tipo === "perto" && s.pilar ? PILAR[s.pilar] : null;
+  const motivo = s.tipo === "perto" ? s.motivo : null;
   return (
     <>
-      {s.tipo === "perto" ? (
+      {pilar ? (
+        <Cabeca icone={pilar.icone} titulo={pilar.titulo} link={`/lugar/${l.id}`} rotulo="Ver lugar" />
+      ) : s.tipo === "perto" ? (
         <Cabeca icone={MapPin} titulo="Rolês acontecendo perto de você" link="/mapa" rotulo="Ver mapa" />
       ) : (
         <Cabeca icone={Sparkles} titulo="Combina com você" link={`/lugar/${l.id}`} rotulo="Ver lugar" />
@@ -65,6 +91,12 @@ function CartaoLugar({ s }: { s: Extract<Sugestao, { tipo: "perto" | "combina" }
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15.5px] font-semibold">{l.nome}</span>
           {linha && <span className="block truncate text-[12.5px] text-suave">{linha}</span>}
+          {pilar && motivo && (
+            <span className={clsx("mt-1.5 inline-flex max-w-full items-center gap-1 truncate rounded-lg px-2 py-1 text-[12px] font-semibold", pilar.selo)}>
+              <pilar.icone className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{motivo}</span>
+            </span>
+          )}
           {s.destaque && (
             <span className="mt-1 flex items-center gap-1 truncate text-[12.5px] text-destaque">
               <Music2 className="h-3.5 w-3.5 shrink-0" />
@@ -77,7 +109,7 @@ function CartaoLugar({ s }: { s: Extract<Sugestao, { tipo: "perto" | "combina" }
               <span className="truncate">{s.motivos.slice(0, 2).join(" · ")}</span>
             </span>
           )}
-          {vibe && (
+          {vibe && vibe !== motivo && (
             <span className="mt-1 flex items-center gap-1 text-[12.5px] text-ok">
               <Flame className="h-3.5 w-3.5 shrink-0" />
               {vibe}
