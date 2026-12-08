@@ -17,28 +17,32 @@ import { useLugaresAoVivo } from "@/components/LivesCartoes";
 const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 /**
- * Busca no mapa: nome, tipo, bairro e vibes do lugar. Ficam os que batem com mais palavras do que foi digitado
- * (todas as palavras, se algum lugar tiver todas; senão, os mais próximos disso).
+ * Busca no mapa: nome, tipo, bairro, vibes e o selo do momento (promoção, evento hoje, lotado).
+ * Ficam os que batem com mais palavras do que foi digitado (todas, se algum lugar tiver todas; senão, os mais próximos disso).
  */
-function resultadoBusca(lugares: Lugar[], termo: string): Set<string> | null {
+function resultadoBusca(lugares: Lugar[], termo: string, selos?: Map<string, SeloMapa>): Set<string> | null {
   const palavras = semAcento(termo).split(/\s+/).filter((p) => p.length > 1);
   if (!palavras.length) return null;
   const notas = lugares.map((l) => {
-    const texto = semAcento([l.nome, l.categoria?.nome, l.bairro, ...nomesVibes(l)].filter(Boolean).join(" "));
+    const texto = semAcento([l.nome, l.categoria?.nome, l.bairro, ...nomesVibes(l), selos?.get(l.id)?.texto].filter(Boolean).join(" "));
     return { id: l.id, nota: palavras.filter((p) => texto.includes(p)).length };
   });
   const melhor = Math.max(0, ...notas.map((n) => n.nota));
   return new Set(melhor ? notas.filter((n) => n.nota === melhor).map((n) => n.id) : []);
 }
 
-/** Aproxima o mapa dos lugares encontrados na busca. */
+/**
+ * Aproxima o mapa dos lugares encontrados na busca, a cada letra digitada, com movimento suave
+ * (afasta ou aproxima até enquadrar todos; com um só, aproxima nele como antes).
+ */
 function EnquadrarBusca({ pontos }: { pontos: [number, number][] }) {
   const mapa = useMap();
   const chave = pontos.map((p) => p.join(",")).join("|");
   useEffect(() => {
     if (!pontos.length) return;
-    if (pontos.length === 1) mapa.setView(pontos[0], Math.max(mapa.getZoom(), 15));
-    else mapa.fitBounds(pontos, { padding: [48, 48], maxZoom: 16 });
+    if (pontos.length === 1) mapa.flyTo(pontos[0], Math.max(mapa.getZoom(), 15), { duration: 0.5 });
+    else mapa.flyToBounds(pontos, { padding: [48, 48], maxZoom: 16, duration: 0.5 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chave, mapa]);
   return null;
 }
@@ -66,9 +70,9 @@ export function Mapa() {
   }, []);
   const [busca, setBusca] = useState("");
   const [termo, setTermo] = useState("");
-  // Espera a pessoa parar de digitar para mexer no mapa.
+  // O mapa acompanha cada letra digitada (só espera um instante para juntar letras digitadas muito rápido).
   useEffect(() => {
-    const t = window.setTimeout(() => setTermo(busca), 350);
+    const t = window.setTimeout(() => setTermo(busca), 90);
     return () => window.clearTimeout(t);
   }, [busca]);
 
@@ -88,7 +92,7 @@ export function Mapa() {
     [lugares, temAlgumAmigo],
   );
   const atende = (l: Lugar) => (filtro === "Amigos agora" ? comAmigos(l.id) : atendeFiltro(l, filtro, eventos, (x) => abertoAgora(x.horarios)));
-  const achados = useMemo(() => resultadoBusca(comLocal, termo), [comLocal, termo]);
+  const achados = useMemo(() => resultadoBusca(comLocal, termo, selos), [comLocal, termo, selos]);
   const combina = (l: Lugar) => (filtro === "Tudo" || atende(l)) && (!achados || achados.has(l.id));
   const quantos = comLocal.filter(combina).length;
   const pontosBusca = achados ? comLocal.filter(combina).map((l) => [l.latitude!, l.longitude!] as [number, number]) : [];
