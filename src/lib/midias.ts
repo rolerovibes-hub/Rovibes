@@ -207,14 +207,6 @@ export async function enviarParaR2(balde: string, caminho: string, arquivo: Blob
  * vai para o serviço de mídia; se ele falhar, segue pelo Supabase como antes. Devolve o endereço público.
  */
 export async function enviarPublico(balde: string, caminho: string, arquivo: Blob, tipo: string, estab?: string | null): Promise<string> {
-  if (usaR2()) {
-    try {
-      return await enviarParaR2(balde, caminho, arquivo, tipo, undefined, estab);
-    } catch (e) {
-      console.warn("[mídia] serviço indisponível, enviando pelo Supabase", e);
-    }
-  }
-  const { error } = await supabase.storage.from(balde).upload(caminho, arquivo, { cacheControl: "31536000", contentType: tipo });
-  if (error) throw error;
-  return supabase.storage.from(balde).getPublicUrl(caminho).data.publicUrl;
+  // Só pelo serviço de mídia (Cloudflare R2): nenhuma mídia vai para o Supabase.
+  return enviarParaR2(balde, caminho, arquivo, tipo, undefined, estab);
 }

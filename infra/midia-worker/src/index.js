@@ -5,6 +5,8 @@
  *   GET    /m/<chave>   entrega o arquivo (cache de 1 ano; suporta partes para áudio e vídeo)
  *   DELETE /m/<chave>   apaga um arquivo da própria pasta
  *   GET    /saude       verificação simples
+ *   PUT/GET/DELETE /p/<área>/<pasta>/<arquivo>   arquivos privados (chat, ao-vivo, comprovantes):
+ *          sempre com o login; quem pode abrir ou enviar é conferido no banco (pode_midia_privada).
  *
  * Chave: u/<usuario>/<finalidade>/<id>/<arquivo>   ex.: u/9f.../publicacao/1b2c.../640.webp
  * O banco (catálogo "midias") é registrado pelo app depois do envio; este serviço não guarda chaves do banco.
@@ -31,6 +33,7 @@ export default {
 
     try {
       if (url.pathname === "/saude") return json({ ok: true, servico: "rovibes-midia" }, 200, cors);
+      if (url.pathname.startsWith("/p/")) return privado(req, env, url, cors);
       if (!url.pathname.startsWith("/m/")) return json({ erro: "Endereço desconhecido." }, 404, cors);
 
       const chave = decodeURIComponent(url.pathname.slice(3));
@@ -72,6 +75,71 @@ export default {
     }
   },
 };
+
+// ------------------------------------------------------------------
+// Arquivos privados: nada fica em cache público; cada acesso confere a permissão no banco.
+const PRIVADO = /^p\/(chat|ao-vivo|comprovantes)\/([0-9a-zA-Z-]{8,60})\/([0-9a-zA-Z_-]{1,60})\.(jpg|jpeg|pdf)$/;
+const TIPO_PRIVADO = { jpg: "image/jpeg", jpeg: "image/jpeg", pdf: "application/pdf" };
+const permissoes = new Map();
+
+async function privado(req, env, url, cors) {
+  const chave = decodeURIComponent(url.pathname.slice(1));
+  const partes = chave.match(PRIVADO);
+  if (!partes) return json({ erro: "Chave inválida." }, 400, cors);
+  const [, area, pasta, arquivo, ext] = partes;
+  const nome = `${pasta}/${arquivo}.${ext}`;
+  const usuario = await quemEnvia(req, env);
+  if (!usuario) return json({ erro: "Entre no RoVibes." }, 401, cors);
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+
+  if (req.method === "GET" || req.method === "HEAD") {
+    if (!(await pode(env, token, usuario, area, nome, false))) return json({ erro: "Sem permissão." }, 403, cors);
+    const obj = await env.MIDIA.get(chave);
+    if (!obj) return json({ erro: "Não encontrado." }, 404, cors);
+    const h = new Headers();
+    obj.writeHttpMetadata(h);
+    h.set("cache-control", "private, no-store");
+    h.set("content-length", String(obj.size));
+    h.set("x-content-type-options", "nosniff");
+    return comCors(new Response(req.method === "HEAD" ? null : obj.body, { status: 200, headers: h }), cors);
+  }
+
+  if (req.method === "PUT") {
+    if (!(await pode(env, token, usuario, area, nome, true))) return json({ erro: "Sem permissão." }, 403, cors);
+    const tipo = TIPO_PRIVADO[ext];
+    const tamanho = Number(req.headers.get("content-length") || 0);
+    if (!tamanho) return json({ erro: "Arquivo vazio." }, 411, cors);
+    if (tamanho > 8 * 1024 * 1024) return json({ erro: "Arquivo maior que 8 MB." }, 413, cors);
+    if (await env.MIDIA.head(chave)) return json({ erro: "Arquivo já existe." }, 409, cors);
+    await env.MIDIA.put(chave, req.body, { httpMetadata: { contentType: tipo }, customMetadata: { dono: usuario, area } });
+    return json({ ok: true }, 201, cors);
+  }
+
+  if (req.method === "DELETE") {
+    const obj = await env.MIDIA.head(chave);
+    if (!obj) return json({ ok: true }, 200, cors);
+    if (obj.customMetadata?.dono !== usuario) return json({ erro: "Sem permissão." }, 403, cors);
+    await env.MIDIA.delete(chave);
+    return json({ ok: true }, 200, cors);
+  }
+  return json({ erro: "Método não permitido." }, 405, cors);
+}
+
+/** Pergunta ao banco (com o login da pessoa) se ela pode abrir/enviar; guarda a resposta por 2 minutos. */
+async function pode(env, token, usuario, area, nome, escrever) {
+  const k = `${usuario}|${area}|${nome}|${escrever}`;
+  const antes = permissoes.get(k);
+  if (antes && antes.ate > Date.now()) return antes.ok;
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/pode_midia_privada`, {
+    method: "POST",
+    headers: { apikey: env.SUPABASE_ANON_KEY, authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ p_area: area, p_nome: nome, p_escrever: escrever }),
+  });
+  const ok = r.ok && (await r.json()) === true;
+  if (permissoes.size > 2000) permissoes.clear();
+  permissoes.set(k, { ok, ate: Date.now() + 2 * 60 * 1000 });
+  return ok;
+}
 
 async function entregar(req, env, ctx, chave, cors) {
   const temParte = req.headers.has("range");

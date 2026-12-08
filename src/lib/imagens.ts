@@ -1,5 +1,5 @@
-import { CACHE_ANO, supabase } from "./supabase";
-import { enviarParaR2, usaR2 } from "./midias";
+import { supabase } from "./supabase";
+import { enviarParaR2 } from "./midias";
 
 const BALDE = "estabelecimentos";
 
@@ -89,18 +89,9 @@ export async function reduzirImagem(arquivo: File, ladoMaximo = 1600): Promise<B
 export async function enviarFoto(estabelecimentoId: string, arquivo: File, prefixo: string) {
   const blob = await reduzirImagem(arquivo);
   const caminho = `${estabelecimentoId}/${prefixo}-${crypto.randomUUID()}.jpg`;
-  if (usaR2()) {
-    try {
-      const url = await enviarParaR2(BALDE, caminho, blob, "image/jpeg", undefined, estabelecimentoId);
-      return { url, caminho: url };
-    } catch (e) {
-      console.warn("[mídia] R2 indisponível, enviando pelo Supabase", e); // segue pelo caminho antigo
-    }
-  }
-  const { error } = await supabase.storage.from(BALDE).upload(caminho, blob, { cacheControl: CACHE_ANO, contentType: "image/jpeg" });
-  if (error) throw error;
-  const { data } = supabase.storage.from(BALDE).getPublicUrl(caminho);
-  return { url: data.publicUrl, caminho };
+  // Só pelo serviço de mídia (Cloudflare R2): nenhuma mídia vai para o Supabase.
+  const url = await enviarParaR2(BALDE, caminho, blob, "image/jpeg", undefined, estabelecimentoId);
+  return { url, caminho: url };
 }
 
 export async function apagarFoto(caminho: string) {

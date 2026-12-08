@@ -1,6 +1,7 @@
 import type { MeioPagamento, PixGerado } from "@/components/Pagamento";
 import { supabase } from "./supabase";
 import { reduzirImagem } from "./imagens";
+import { enviarPrivado, linkPrivado } from "./midiaPrivada";
 
 export type TipoEventoPessoa = "churrasco" | "aniversario" | "comemoracao" | "festa" | "outro";
 export type VisibilidadeEvento = "convidados" | "amigos" | "publico";
@@ -144,17 +145,16 @@ export async function enviarComprovante(compra: string, arquivo: File) {
   const corpo: Blob = pdf ? arquivo : await reduzirImagem(arquivo, 1600);
   if (corpo.size > 8 * 1024 * 1024) throw new Error("Arquivo grande demais (máximo 8 MB).");
   const caminho = `${compra}/${crypto.randomUUID()}.${pdf ? "pdf" : "jpg"}`;
-  const { error: e1 } = await supabase.storage.from("comprovantes").upload(caminho, corpo, { contentType: pdf ? "application/pdf" : "image/jpeg" });
-  if (e1) throw erro075(e1);
+  await enviarPrivado("comprovantes", caminho, corpo, pdf ? "application/pdf" : "image/jpeg");
   const { error } = await supabase.rpc("enviar_comprovante", { p_compra: compra, p_arquivo: caminho });
   if (error) throw erro075(error);
 }
 
-/** Link temporário (10 min) para abrir o comprovante. */
+/** Endereço para abrir o comprovante (baixado com o login; espaço privado do serviço de mídia). */
 export async function linkComprovante(caminho: string) {
-  const { data, error } = await supabase.storage.from("comprovantes").createSignedUrl(caminho, 600);
-  if (error || !data) throw new Error("Não foi possível abrir o comprovante.");
-  return data.signedUrl;
+  const url = await linkPrivado("comprovantes", caminho);
+  if (!url) throw new Error("Não foi possível abrir o comprovante.");
+  return url;
 }
 
 export async function pedidosDoEvento(evento: string): Promise<PedidoAnfitriao[]> {

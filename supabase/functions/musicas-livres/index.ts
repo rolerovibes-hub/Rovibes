@@ -7,6 +7,7 @@ const API = "https://api.openverse.org/v1/audio/";
 const LICENCAS = "cc0,pdm,by";
 const NOME_LICENCA: Record<string, string> = { cc0: "CC0", pdm: "Domínio público", by: "CC BY" };
 const MAX_BYTES = 15 * 1024 * 1024;
+const MIDIA = "https://midia.rovibes.com.br";
 type Corpo = Record<string, unknown>;
 const texto = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
@@ -86,11 +87,16 @@ const acoes: Record<string, (c: Corpo, req: Request) => Promise<unknown>> = {
     if (!tipo.startsWith("audio/")) throw new Error("O arquivo não é de áudio.");
     const bytes = new Uint8Array(await r.arrayBuffer());
     if (bytes.byteLength > MAX_BYTES) throw new Error("Faixa grande demais (mais de 15 MB).");
-    const ext = tipo.includes("ogg") ? "ogg" : tipo.includes("wav") ? "wav" : tipo.includes("flac") ? "flac" : "mp3";
-    const caminho = `livres/${id}.${ext}`;
-    const up = await admin().storage.from("musicas").upload(caminho, bytes, { contentType: tipo, upsert: true });
-    if (up.error) throw new Error(up.error.message);
-    const url = admin().storage.from("musicas").getPublicUrl(caminho).data.publicUrl;
+    // Áudio vai para o serviço de mídia (Cloudflare R2), na pasta de quem importou. Nada fica no Supabase.
+    const ext = tipo.includes("ogg") ? "ogg" : tipo.includes("mp4") || tipo.includes("m4a") ? "m4a" : tipo.includes("mpeg") || tipo.includes("mp3") ? "mp3" : "";
+    if (!ext) throw new Error("Formato de áudio não aceito (use MP3, M4A ou OGG).");
+    const auth = req.headers.get("Authorization") ?? "";
+    const { data: quem } = await createClient(URL_SUPABASE, CHAVE_ANON, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } }).auth.getUser();
+    if (!quem.user) throw new Error("Entre de novo no RoVibes.");
+    const caminho = `u/${quem.user.id}/musica/${id}/original.${ext}`;
+    const url = `${MIDIA}/m/${caminho}`;
+    const up = await fetch(url, { method: "PUT", headers: { authorization: auth, "content-type": ext === "mp3" ? "audio/mpeg" : ext === "m4a" ? "audio/mp4" : "audio/ogg" }, body: bytes });
+    if (!up.ok && up.status !== 409) throw new Error("Não foi possível guardar a faixa no serviço de mídia.");
     const s = resumo(f);
     const licenca = `${s.licenca}${s.versao && s.licenca !== "CC0" ? ` ${s.versao}` : ""} · ${s.artista ?? "autor desconhecido"} · ${s.fonte ?? "Openverse"}`.slice(0, 200);
     const { data: nova, error } = await admin()
@@ -110,7 +116,7 @@ const acoes: Record<string, (c: Corpo, req: Request) => Promise<unknown>> = {
       .select("id")
       .single();
     if (error) {
-      await admin().storage.from("musicas").remove([caminho]);
+      await fetch(url, { method: "DELETE", headers: { authorization: auth } }).catch(() => undefined);
       throw new Error(error.message);
     }
     return { id: nova.id };

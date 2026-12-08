@@ -1,6 +1,6 @@
 import { supabase } from "./supabase";
 import { reduzirImagem } from "./imagens";
-import { CACHE_ANO } from "@/lib/supabase";
+import { enviarPrivado, linkPrivado } from "./midiaPrivada";
 
 export type PapelAoVivo = "moderador" | "participante" | "previa" | "previa_encerrada" | "expulso" | "fechado" | "equipe_fechado";
 
@@ -91,8 +91,7 @@ export async function enviarAoVivo(sala: string, tipo: "texto" | "foto" | "music
   if (arquivo) {
     const blob = await reduzirImagem(arquivo, 1600);
     foto = `${sala}/${crypto.randomUUID()}.jpg`;
-    const { error } = await supabase.storage.from("ao-vivo").upload(foto, blob, { cacheControl: CACHE_ANO, contentType: "image/jpeg" });
-    if (error) throw error;
+    await enviarPrivado("ao-vivo", foto, blob, "image/jpeg");
   }
   const { error } = await supabase.rpc("enviar_ao_vivo", { p_sala: sala, p_tipo: tipo, p_texto: texto, p_foto: foto, p_dados: dados });
   if (error) throw erroDe(error);
@@ -121,15 +120,9 @@ export async function rpcAoVivo(nome: string, args: Record<string, unknown>) {
   return data;
 }
 
-// Endereços temporários das fotos (bucket privado), guardados por 50 minutos.
-const urls = new Map<string, { url: string; ate: number }>();
-export async function urlFotoAoVivo(caminho: string): Promise<string | null> {
-  const c = urls.get(caminho);
-  if (c && c.ate > Date.now()) return c.url;
-  const { data } = await supabase.storage.from("ao-vivo").createSignedUrl(caminho, 3600);
-  if (!data?.signedUrl) return null;
-  urls.set(caminho, { url: data.signedUrl, ate: Date.now() + 50 * 60 * 1000 });
-  return data.signedUrl;
+// Fotos do chat ao vivo: espaço privado do serviço de mídia (Cloudflare).
+export function urlFotoAoVivo(caminho: string): Promise<string | null> {
+  return linkPrivado("ao-vivo", caminho);
 }
 
 export const NOME_MOVIMENTO_AO_VIVO: Record<string, string> = { tranquilo: "Tranquilo", moderado: "Moderado", cheio: "Cheio" };

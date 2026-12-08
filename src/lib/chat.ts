@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import { reduzirImagem } from "./imagens";
-import { CACHE_ANO } from "@/lib/supabase";
+import { apagarPrivado, enviarPrivado, linkPrivado } from "./midiaPrivada";
 
 export interface ConversaResumo {
   id: string;
@@ -211,17 +211,12 @@ export function useMensagens(conversa: string, ativo = true) {
   return { mensagens, temMais, anteriores, recarregar: carregar };
 }
 
-// Fotos do chat ficam num espaço privado: o link é temporário (1 hora).
-const linksFotos = new Map<string, { url: string; ate: number }>();
-
+// Fotos do chat ficam no espaço privado do serviço de mídia (Cloudflare): só quem está na conversa abre.
 export async function linksDasFotos(caminhos: string[]): Promise<Record<string, string>> {
-  const agora = Date.now();
-  const faltam = [...new Set(caminhos)].filter((c) => (linksFotos.get(c)?.ate ?? 0) < agora + 60000);
-  if (faltam.length) {
-    const { data } = await supabase.storage.from("chat").createSignedUrls(faltam, 3600);
-    for (const d of data ?? []) if (d.signedUrl && d.path) linksFotos.set(d.path, { url: d.signedUrl, ate: agora + 3600000 });
-  }
-  return Object.fromEntries(caminhos.map((c) => [c, linksFotos.get(c)?.url ?? ""]));
+  const unicos = [...new Set(caminhos)];
+  const urls = await Promise.all(unicos.map((c) => linkPrivado("chat", c)));
+  const mapa = new Map(unicos.map((c, i) => [c, urls[i] ?? ""]));
+  return Object.fromEntries(caminhos.map((c) => [c, mapa.get(c) ?? ""]));
 }
 
 export async function enviarMensagem(conversa: string, texto: string, arquivo?: File | null, lugar?: string | null, resposta?: string | null) {
@@ -229,8 +224,7 @@ export async function enviarMensagem(conversa: string, texto: string, arquivo?: 
   if (arquivo) {
     const blob = await reduzirImagem(arquivo, 1600);
     foto = `${conversa}/${crypto.randomUUID()}.jpg`;
-    const { error } = await supabase.storage.from("chat").upload(foto, blob, { cacheControl: CACHE_ANO, contentType: "image/jpeg" });
-    if (error) throw error;
+    await enviarPrivado("chat", foto, blob, "image/jpeg");
   }
   // p_lugar só vai quando há lugar (assim texto e foto funcionam mesmo antes da atualização 015 do banco).
   const args: Record<string, unknown> = { p_conversa: conversa, p_texto: texto, p_foto: foto };
@@ -243,7 +237,7 @@ export async function enviarMensagem(conversa: string, texto: string, arquivo?: 
     ({ error } = await supabase.rpc("enviar_mensagem", args));
   }
   if (error) {
-    if (foto) await supabase.storage.from("chat").remove([foto]);
+    if (foto) await apagarPrivado("chat", foto);
     throw error;
   }
 }
@@ -251,7 +245,7 @@ export async function enviarMensagem(conversa: string, texto: string, arquivo?: 
 export async function apagarMensagem(id: string) {
   const { data, error } = await supabase.rpc("apagar_mensagem", { p_mensagem: id });
   if (error) throw error;
-  if (data) await supabase.storage.from("chat").remove([data as string]);
+  if (data) await apagarPrivado("chat", data as string);
 }
 
 export async function abrirConversa(pessoa: string): Promise<string> {

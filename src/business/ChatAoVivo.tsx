@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import clsx from "clsx";
 import { Download, Eye, Power, Radio, X } from "lucide-react";
 import { Carregando } from "@/components/Carregando";
-import { mensagemDeErro, supabase } from "@/lib/supabase";
+import { mensagemDeErro } from "@/lib/supabase";
+import { baixarPrivado } from "@/lib/midiaPrivada";
 import { EntradaAoVivo, entrarAoVivo, hora, MensagemAoVivo, mensagensAoVivo, NOME_MOVIMENTO_AO_VIVO, rpcAoVivo } from "@/lib/aoVivo";
 
 interface Sessao {
@@ -111,7 +112,7 @@ export function ChatAoVivo({ estab, nomeEstab }: { estab: string; nomeEstab: str
       );
       const fotos = msgs.filter((m) => m.foto_path);
       for (const m of fotos) {
-        const { data: blob } = await supabase.storage.from("ao-vivo").download(m.foto_path!);
+        const blob = await baixarPrivado("ao-vivo", m.foto_path!);
         if (blob) zip.file(`fotos/${m.foto_path!.split("/").pop()}`, blob);
       }
       const arquivo = await zip.generateAsync({ type: "blob" });

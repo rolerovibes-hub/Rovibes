@@ -1,5 +1,5 @@
-import { CACHE_ANO, supabase } from "./supabase";
-import { enviarParaR2, usaR2 } from "./midias";
+import { supabase } from "./supabase";
+import { enviarParaR2 } from "./midias";
 
 /** Vídeos do RoVibes: até 3 minutos. */
 export const MAX_VIDEO = 180;
@@ -267,63 +267,7 @@ export async function regravarVideo(arquivo: Blob, op: OpcoesVideo, aoProgresso?
   }
 }
 
-/** Envia para o armazenamento com progresso (0 a 1). Sem link assinado, envia do jeito comum. */
+/** Envia para o serviço de mídia (Cloudflare R2) com progresso (0 a 1). Nenhuma mídia vai para o Supabase. */
 export async function subirComProgresso(balde: string, caminho: string, arquivo: Blob, tipo: string, aoProgresso?: (p: number) => void): Promise<string> {
-  // Serviço de mídia próprio (R2) ligado: fotos com versões, vídeo e áudio sem custo de entrega.
-  if (usaR2()) {
-    try {
-      return await enviarParaR2(balde, caminho, arquivo, tipo, aoProgresso);
-    } catch (e) {
-      // Serviço de mídia fora do ar: o envio segue pelo caminho antigo, sem a pessoa perder a publicação.
-      console.warn("[mídia] R2 indisponível, enviando pelo Supabase", e);
-      aoProgresso?.(0);
-    }
-  }
-  const assinado = await supabase.storage.from(balde).createSignedUploadUrl(caminho);
-  let foi = false;
-  if (!assinado.error && assinado.data?.signedUrl) {
-    let parado = false;
-    foi = await new Promise<boolean>((ok) => {
-      const x = new XMLHttpRequest();
-      // Sem nenhum avanço por 45 s: a conexão travou.
-      let vigia = 0;
-      const vigiar = () => {
-        window.clearTimeout(vigia);
-        vigia = window.setTimeout(() => {
-          parado = true;
-          x.abort();
-        }, 45000);
-      };
-      x.open("PUT", assinado.data!.signedUrl);
-      x.setRequestHeader("content-type", tipo);
-      x.setRequestHeader("x-upsert", "false");
-      x.setRequestHeader("cache-control", `max-age=${CACHE_ANO}`);
-      x.upload.onprogress = (e) => {
-        vigiar();
-        if (e.lengthComputable) aoProgresso?.(e.loaded / e.total);
-      };
-      x.onload = () => {
-        window.clearTimeout(vigia);
-        ok(x.status >= 200 && x.status < 300);
-      };
-      x.onerror = x.onabort = () => {
-        window.clearTimeout(vigia);
-        ok(false);
-      };
-      vigiar();
-      x.send(arquivo);
-    });
-    if (parado) throw new Error("A internet travou no envio. Toque em ↻ para continuar.");
-  }
-  // Sem link assinado (ou se ele falhar): envio comum, sem barra de progresso detalhada.
-  if (!foi) {
-    const { error } = await comPrazo(
-      supabase.storage.from(balde).upload(caminho, arquivo, { cacheControl: CACHE_ANO, contentType: tipo, upsert: true }),
-      Math.max(90000, (arquivo.size / (100 * 1024)) * 1000),
-      "A internet travou no envio. Toque em ↻ para continuar.",
-    );
-    if (error) throw /network|fetch/i.test(error.message) ? new Error("Sem conexão. Verifique a internet e tente de novo.") : error;
-    aoProgresso?.(1);
-  }
-  return supabase.storage.from(balde).getPublicUrl(caminho).data.publicUrl;
+  return enviarParaR2(balde, caminho, arquivo, tipo, aoProgresso);
 }

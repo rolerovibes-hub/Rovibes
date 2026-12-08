@@ -1,5 +1,8 @@
 // Move as fotos e arquivos antigos (Supabase Storage, baldes públicos) para o R2 do Cloudflare
-// e troca os endereços no banco. Não apaga nada do Supabase (fica como reserva).
+// e troca os endereços no banco.
+// Modo "apagar": faz o "aplicar", copia também os arquivos privados (chat, ao-vivo, comprovantes)
+// para p/<balde>/<nome> no R2 e, se tudo conferiu e o banco não aponta mais para o Supabase,
+// APAGA todos os arquivos do Supabase Storage (nenhuma mídia fica lá).
 //
 // Modo "testar": copia para o R2, confere cada arquivo e só CONTA onde os endereços aparecem no banco.
 // Modo "aplicar": faz o mesmo e troca os endereços no banco.
@@ -145,7 +148,7 @@ for (let i = 0; i < colunas.length; i += 40) {
 console.log("Colunas com endereços do Supabase Storage:");
 for (const c of contagens) console.log(`  ${c.tabela}.${c.coluna}: ${c.n}`);
 
-if (MODO !== "aplicar") {
+if (MODO !== "aplicar" && MODO !== "apagar") {
   console.log("Modo testar: nada foi trocado no banco.");
   process.exit(0);
 }
@@ -185,3 +188,66 @@ for (const c of contagens) {
 }
 await sql(`drop function if exists public._trocar_midia(text); drop table if exists public._troca_midia;`);
 console.log(`Pronto: ${trocadas} linhas atualizadas. Os arquivos continuam no Supabase como reserva.`);
+
+if (MODO !== "apagar") process.exit(0);
+
+// ------------------------------------------------------------------
+// Arquivos privados + limpeza total do Supabase Storage
+const chaves = await fetch(`https://api.supabase.com/v1/projects/${SUPABASE_PROJECT_REF}/api-keys?reveal=true`, { headers: { authorization: `Bearer ${SUPABASE_ACCESS_TOKEN}` } }).then((r) => r.json());
+const SERVICO = (Array.isArray(chaves) ? chaves : []).find((k) => k.name === "service_role")?.api_key;
+if (!SERVICO) throw new Error("Não consegui a chave de serviço do projeto.");
+const H = { apikey: SERVICO, authorization: `Bearer ${SERVICO}` };
+
+async function existeR2(chave) {
+  const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/r2/buckets/${BALDE_R2}/objects/${chave}`, { headers: { authorization: `Bearer ${CLOUDFLARE_API_TOKEN}` } });
+  return r.ok;
+}
+
+const privados = await sql(`
+  select o.bucket_id as balde, o.name as nome, coalesce(o.metadata->>'mimetype', '') as tipo
+    from storage.objects o join storage.buckets b on b.id = o.bucket_id
+   where not b.public and o.name not like '%.emptyFolderPlaceholder'`);
+console.log(`Arquivos privados: ${privados.length}`);
+let errosPrivados = 0;
+for (const a of privados) {
+  const chave = `p/${a.balde}/${a.nome}`;
+  try {
+    if (!(await existeR2(chave))) {
+      const r = await fetch(`${SUPA}/storage/v1/object/authenticated/${a.balde}/${a.nome.split("/").map(encodeURIComponent).join("/")}`, { headers: H });
+      if (!r.ok) throw new Error(`download ${r.status}`);
+      await guardar(chave, Buffer.from(await r.arrayBuffer()), a.tipo || "application/octet-stream");
+    }
+    if (!(await existeR2(chave))) throw new Error("não conferiu");
+  } catch (e) {
+    errosPrivados++;
+    console.log(`  privado não copiado (${a.balde}): ${String(e.message).slice(0, 60)}`);
+  }
+}
+console.log(`Privados copiados e conferidos: ${privados.length - errosPrivados}`);
+
+const errosPublicos = Object.keys(pulados).filter((k) => k.startsWith("erro:")).length;
+let restantes = 0;
+for (let i = 0; i < colunas.length; i += 40) {
+  const parte = colunas.slice(i, i + 40);
+  const q = parte.map((c) => `select count(*)::int as n from public."${c.tabela}" where "${c.coluna}"::text like ${sqlTexto(`%${prefixo}%`)}`).join(" union all ");
+  for (const r of await sql(q)) restantes += r.n;
+}
+console.log(`Endereços do Supabase Storage que sobraram no banco: ${restantes}`);
+if (errosPublicos || errosPrivados) {
+  console.log("Houve falhas na cópia: nada foi apagado. Rode de novo.");
+  process.exit(1);
+}
+
+const todos = await sql(`select bucket_id as balde, name as nome from storage.objects`);
+const porBalde = {};
+for (const o of todos) (porBalde[o.balde] ??= []).push(o.nome);
+let apagados = 0;
+for (const [balde, nomes] of Object.entries(porBalde)) {
+  for (let i = 0; i < nomes.length; i += 100) {
+    const r = await fetch(`${SUPA}/storage/v1/object/${balde}`, { method: "DELETE", headers: { ...H, "content-type": "application/json" }, body: JSON.stringify({ prefixes: nomes.slice(i, i + 100) }) });
+    if (!r.ok) throw new Error(`Apagar em ${balde}: ${r.status}`);
+    apagados += ((await r.json()) ?? []).length;
+  }
+}
+const sobrou = await sql(`select count(*)::int as n from storage.objects`);
+console.log(`Apagados do Supabase Storage: ${apagados}. Arquivos que sobraram lá: ${sobrou[0].n}`);
