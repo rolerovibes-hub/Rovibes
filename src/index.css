@@ -190,6 +190,10 @@
 .pin-mais {
   color: rgb(var(--ok));
 }
+/* Mais de 3 amigos: fotos sobrepostas em fila, sem flutuar (cada uma por cima da seguinte). */
+.pin-amigo.pin-amigo-fila {
+  animation: none;
+}
 .pin-etiqueta {
   position: absolute;
   z-index: 2;

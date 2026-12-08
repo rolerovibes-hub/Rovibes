@@ -54,14 +54,25 @@ function criarIcone(l: Lugar, h: number, amigos: Amigos | undefined, opts: { foc
   );
   if (extra > 0) bolas.push(`<span class="pin-mais">+${extra > 99 ? 99 : extra}</span>`);
   const raio = Math.max(h * 0.55, 30);
-  const htmlAmigos = bolas
-    .map((b, i) => {
-      const p = POSICOES[i];
-      const left = w / 2 + p.x * raio - BOLA / 2;
-      const top = p.y * raio + h * 0.2 - BOLA / 2;
-      return `<span class="pin-amigo" style="left:${left.toFixed(0)}px;top:${top.toFixed(0)}px;animation-delay:${(i * 0.45).toFixed(2)}s">${b}</span>`;
-    })
-    .join("");
+  // Mais de 3 amigos no local: 3 fotos sobrepostas em fila acima do pin + "+N" à direita (toque abre a lista).
+  const empilhar = (amigos ? amigos.identificados + amigos.anonimos : 0) > 3 && pessoas.length >= 3;
+  const PASSO = 17;
+  const htmlAmigos = empilhar
+    ? bolas
+        .map((b, i) => {
+          const left = w / 2 - (PASSO * 3 + BOLA) / 2 + i * PASSO;
+          const top = -BOLA - 2;
+          return `<span class="pin-amigo pin-amigo-fila" style="left:${left.toFixed(0)}px;top:${top}px;z-index:${i === 3 ? 7 : 6 - i}">${b}</span>`;
+        })
+        .join("")
+    : bolas
+        .map((b, i) => {
+          const p = POSICOES[i];
+          const left = w / 2 + p.x * raio - BOLA / 2;
+          const top = p.y * raio + h * 0.2 - BOLA / 2;
+          return `<span class="pin-amigo" style="left:${left.toFixed(0)}px;top:${top.toFixed(0)}px;animation-delay:${(i * 0.45).toFixed(2)}s">${b}</span>`;
+        })
+        .join("");
   const logo = l.logo_url ? `<img loading="lazy" src="${esc(l.logo_url)}" alt="" draggable="false" />` : `<span class="pin-inicial">${esc(iniciais(l.nome))}</span>`;
   const etiqueta = `<span class="pin-etiqueta" style="left:${w + 2}px;top:${Math.round(h * 0.18 - BOLA / 2)}px"><span class="pin-logo">${logo}</span>${
     opts.comNome ? `<span class="pin-nome">${esc(l.nome)}</span>` : ""
