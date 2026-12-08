@@ -5,7 +5,9 @@ import { IconePapo } from "@/components/IconesRoVibes";
 import { BotaoCompartilhar } from "@/components/BotaoCompartilhar";
 import { Link, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
-import { CalendarDays, Flag, MapPin, MoreVertical, Newspaper, Plus, Store, Volume2, VolumeX } from "lucide-react";
+import { Ban, CalendarDays, EyeOff, Flag, MapPin, MoreVertical, Newspaper, Plus, Store, Volume2, VolumeX } from "lucide-react";
+import { carregarPreferenciasFeed, desfazerPreferencia, guardarPreferencia, PreferenciasFeed } from "@/lib/preferenciasFeed";
+import { registrarSinal } from "@/lib/sinais";
 import { JanelaDenuncia } from "@/components/Denunciar";
 import { contarComentarios, FolhaComentarios } from "@/components/Comentarios";
 import { Carregando } from "@/components/Carregando";
@@ -75,6 +77,96 @@ export function Feed() {
   const [videoAberto, setVideoAberto] = useState<string | null>(null);
   const [quemBrindou, setQuemBrindou] = useState<{ tipo: "pessoa" | "lugar"; id: string } | null>(null);
   const [menuDe, setMenuDe] = useState<string | null>(null);
+  // "Não quero ver isso" e "Ver menos" (passo 4 do plano do algoritmo).
+  const [prefs, setPrefs] = useState<PreferenciasFeed>({ posts: new Set(), autores: new Set(), pilares: new Set() });
+  const [avisos, setAvisos] = useState<Map<string, { tipo: "post" | "autor" | "lugar"; texto: string; desfazer: () => void }>>(new Map());
+  useEffect(() => {
+    void carregarPreferenciasFeed().then(setPrefs);
+  }, []);
+  const autorDe = (p: PublicacaoApp) => (p.tipo === "pessoa" && p.pessoa ? `p:${p.pessoa.id}` : `l:${p.estabelecimento.id}`);
+  const nomeDe = (p: PublicacaoApp) => (p.tipo === "pessoa" && p.pessoa ? p.pessoa.nome.split(" ")[0] : p.estabelecimento.nome);
+  const tirarAviso = (k: string) => setAvisos((m) => { const n = new Map(m); n.delete(k); return n; });
+  const naoQueroVer = (p: PublicacaoApp) => {
+    const k = `${p.tipo === "pessoa" ? "pessoa" : "lugar"}:${p.id}`;
+    void guardarPreferencia("post", k, 365);
+    setAvisos((m) => new Map(m).set(k, { tipo: "post", texto: "Publicação ocultada", desfazer: () => { void desfazerPreferencia("post", k); tirarAviso(k); } }));
+  };
+  const verMenosDe = (p: PublicacaoApp) => {
+    const k = `${p.tipo === "pessoa" ? "pessoa" : "lugar"}:${p.id}`;
+    const a = autorDe(p);
+    void guardarPreferencia("autor", a, 30);
+    setAvisos((m) =>
+      new Map(m).set(k, {
+        tipo: "autor",
+        texto: `Você vai ver menos de ${nomeDe(p)}`,
+        desfazer: () => {
+          void desfazerPreferencia("autor", a);
+          tirarAviso(k);
+        },
+      }),
+    );
+  };
+  // Sugestão de lugar com o menu "Não quero ver este lugar" / "Ver menos sugestões assim".
+  const sugestaoComMenu = (s: Sugestao) => {
+    if (s.tipo !== "perto" || !s.pilar) return <CartaoSugestao s={s} />;
+    const k = `sug:${s.lugar.id}`;
+    const aviso = avisos.get(k);
+    if (aviso)
+      return (
+        <li className="flex items-center gap-3 rounded-[20px] border border-dashed border-borda bg-superficie px-4 py-3.5">
+          <span className="min-w-0 flex-1 text-[14px]">
+            {aviso.texto}
+            <span className="block text-[12.5px] text-suave">{aviso.tipo === "lugar" ? "Vale por 30 dias." : "Vale por 1 semana."}</span>
+          </span>
+          <button onClick={aviso.desfazer} className="shrink-0 text-[14px] font-semibold text-destaque">
+            Desfazer
+          </button>
+        </li>
+      );
+    const pilar = s.pilar;
+    const lugarId = s.lugar.id;
+    return (
+      <CartaoSugestao
+        s={s}
+        menu={{
+          aoOcultar: () => {
+            registrarSinal(lugarId, "ocultou");
+            setAvisos((m) =>
+              new Map(m).set(k, {
+                tipo: "lugar",
+                texto: `Você não vai ver ${s.lugar.nome} nas sugestões`,
+                desfazer: () => {
+                  void supabase.rpc("desfazer_ocultar", { p_estab: lugarId });
+                  tirarAviso(k);
+                },
+              }),
+            );
+          },
+          aoVerMenos: () => {
+            void guardarPreferencia("pilar", pilar, 7);
+            setAvisos((m) =>
+              new Map(m).set(k, {
+                tipo: "autor",
+                texto: "Você vai ver menos sugestões assim",
+                desfazer: () => {
+                  void desfazerPreferencia("pilar", pilar);
+                  tirarAviso(k);
+                },
+              }),
+            );
+          },
+        }}
+      />
+    );
+  };
+  // Publicações visíveis: sem as escondidas antes; quem a pessoa quer ver menos desce para o fim.
+  // (Escolhas feitas agora valem a partir da próxima abertura do feed; na hora, o post vira o aviso com "Desfazer".)
+  const lista = useMemo(() => {
+    if (!pubs) return pubs;
+    const vis = pubs.filter((p) => !prefs.posts.has(`${p.tipo === "pessoa" ? "pessoa" : "lugar"}:${p.id}`));
+    return [...vis.filter((p) => !prefs.autores.has(autorDe(p))), ...vis.filter((p) => prefs.autores.has(autorDe(p)))];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pubs, prefs]);
   const [denunciando, setDenunciando] = useState<PublicacaoApp | null>(null);
   // Link de notificação: /?comentarios=pessoa:ID abre os comentários direto.
   const [params, setParams] = useSearchParams();
@@ -214,7 +306,7 @@ export function Feed() {
             const l = porId.get(a.estabelecimento_id)!;
             return { tipo: "perto", lugar: l, resumo: resumos.get(l.id), distancia: dist(l), destaque: eventoHoje.get(l.id) ?? null, pilar: p, motivo: a.motivo };
           });
-      const pesos = pesosDosPilares(contaNova);
+      const pesos = pesosDosPilares(contaNova, new Date(), prefs.pilares);
       const vez: Record<Pilar, number> = { conhecido: 0, afinidade: 0, possibilidade: 0 };
       const lugares: Sugestao[] = [];
       while (lugares.length < 12) {
@@ -228,7 +320,7 @@ export function Feed() {
       return montarSugestoes({ perto: lugares.filter((_, i) => i % 2 === 0), evento: destaque, combina: lugares.filter((_, i) => i % 2 === 1), galera });
     }
     return montarSugestoes({ perto, evento: destaque, combina, galera });
-  }, [lugares, eventos, emAlta, resumos, dist, recomendados, daGalera, afinidade, contaNova]);
+  }, [lugares, eventos, emAlta, resumos, dist, recomendados, daGalera, afinidade, contaNova, prefs.pilares]);
 
   // Pessoas que eu já sigo (ou pedi para seguir): sem o botão Seguir.
   const [sigoPessoas, setSigoPessoas] = useState<Set<string>>(new Set());
@@ -380,7 +472,7 @@ export function Feed() {
         ) : pubs.length === 0 && sugestoes.length > 0 ? (
           <ul className="space-y-3 px-2.5 pt-2">
             {sugestoes.map((sg) => (
-              <CartaoSugestao key={chaveSugestao(sg)} s={sg} />
+              <Fragment key={chaveSugestao(sg)}>{sugestaoComMenu(sg)}</Fragment>
             ))}
           </ul>
         ) : pubs.length === 0 ? (
@@ -393,7 +485,7 @@ export function Feed() {
         ) : (
           <>
           <ul className="space-y-3 px-2.5 pt-2">
-            {pubs.map((p, indice) => {
+            {(lista ?? []).map((p, indice) => {
               // A tela sempre começa com publicações; as sugestões entram depois das duas primeiras, a cada duas.
               const sugestao = indice >= 2 && indice % 2 === 0 ? sugestoes[indice / 2 - 1] : undefined;
               const ehPessoa = p.tipo === "pessoa" && !!p.pessoa;
@@ -401,9 +493,21 @@ export function Feed() {
               const tipoPub = ehPessoa ? "pessoa" : "lugar";
               const linkAutor = ehPessoa ? (minha ? "/perfil" : `/p/${p.pessoa!.usuario}`) : `/lugar/${p.estabelecimento.id}`;
               const ondeFoi = ehPessoa ? p.local : null;
+              const aviso = avisos.get(`${tipoPub}:${p.id}`);
               return (
                 <Fragment key={p.id}>
-                {sugestao && <CartaoSugestao s={sugestao} />}
+                {sugestao && sugestaoComMenu(sugestao)}
+                {aviso ? (
+                  <li className="flex items-center gap-3 rounded-[20px] border border-dashed border-borda bg-superficie px-4 py-3.5">
+                    <span className="min-w-0 flex-1 text-[14px]">
+                      {aviso.texto}
+                      <span className="block text-[12.5px] text-suave">{aviso.tipo === "post" ? "Você vai ver menos posts assim." : "Vale por 30 dias."}</span>
+                    </span>
+                    <button onClick={aviso.desfazer} className="shrink-0 text-[14px] font-semibold text-destaque">
+                      Desfazer
+                    </button>
+                  </li>
+                ) : (
                 <li className="relative overflow-hidden rounded-[20px] border border-borda/60 bg-superficie">
                   {/* Quem publicou, onde e quando */}
                   <div className="flex items-center gap-2.5 px-3 pb-2 pt-3">
@@ -450,7 +554,33 @@ export function Feed() {
                       </button>
                     )}
                     {menuDe === p.id && (
-                      <div className="absolute right-3 top-12 z-20 min-w-[170px] overflow-hidden rounded-xl border border-borda bg-superficie shadow-xl">
+                      <div className="absolute right-3 top-12 z-20 min-w-[230px] overflow-hidden rounded-xl border border-borda bg-superficie shadow-xl">
+                        <button
+                          onClick={() => {
+                            setMenuDe(null);
+                            naoQueroVer(p);
+                          }}
+                          className="flex w-full items-center gap-2.5 border-b border-borda px-4 py-3 text-left text-sm hover:bg-elevado"
+                        >
+                          <Ban className="h-4 w-4 shrink-0" />
+                          <span>
+                            Não quero ver isso
+                            <span className="block text-[12px] text-suave">Some do seu feed agora</span>
+                          </span>
+                        </button>
+                        <button
+                          onClick={() => {
+                            setMenuDe(null);
+                            verMenosDe(p);
+                          }}
+                          className="flex w-full items-center gap-2.5 border-b border-borda px-4 py-3 text-left text-sm hover:bg-elevado"
+                        >
+                          <EyeOff className="h-4 w-4 shrink-0" />
+                          <span>
+                            Ver menos de {nomeDe(p)}
+                            <span className="block text-[12px] text-suave">Aparece menos por 30 dias</span>
+                          </span>
+                        </button>
                         <button
                           onClick={() => {
                             setMenuDe(null);
@@ -541,6 +671,7 @@ export function Feed() {
                     />
                   </div>
                 </li>
+                )}
                 </Fragment>
               );
             })}

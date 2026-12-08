@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import clsx from "clsx";
-import { ArrowRight, CalendarDays, Compass, Flame, Heart, MapPin, Music2, Navigation, PartyPopper, Sparkles, Star, Store, Users } from "lucide-react";
+import { ArrowRight, Ban, CalendarDays, Compass, EyeOff, Flame, Heart, MapPin, MoreVertical, Music2, Navigation, PartyPopper, Sparkles, Star, Store, Users } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { alternarInteresse, InteresseEvento, interesseEvento } from "@/lib/eventos";
 import { dataEvento, EventoParaMim, NOME_TIPO } from "@/lib/eventosPessoa";
@@ -27,7 +27,17 @@ const PILAR = {
  * Proporção dos pilares no momento (plano do algoritmo):
  * base 40/40/20 · conta nova (até 7 dias) 10/50/40 · sexta e sábado, 18h às 2h, 30/45/25 · segunda a quinta, 9h às 18h, 55/35/10.
  */
-export function pesosDosPilares(contaNova: boolean, agora = new Date()): Record<Pilar, number> {
+export function pesosDosPilares(contaNova: boolean, agora = new Date(), menos?: Set<string>): Record<Pilar, number> {
+  const base = pesosBase(contaNova, agora);
+  if (!menos?.size) return base;
+  // "Ver menos sugestões assim": o pilar escolhido cai para 40% do peso (sem sumir), e os outros se ajustam.
+  const ajust = { ...base };
+  for (const p of Object.keys(ajust) as Pilar[]) if (menos.has(p)) ajust[p] *= 0.4;
+  const total = ajust.conhecido + ajust.afinidade + ajust.possibilidade;
+  return { conhecido: ajust.conhecido / total, afinidade: ajust.afinidade / total, possibilidade: ajust.possibilidade / total };
+}
+
+function pesosBase(contaNova: boolean, agora: Date): Record<Pilar, number> {
   if (contaNova) return { conhecido: 0.1, afinidade: 0.5, possibilidade: 0.4 };
   const dia = agora.getDay();
   const hora = agora.getHours();
@@ -39,9 +49,9 @@ export function pesosDosPilares(contaNova: boolean, agora = new Date()): Record<
 
 export const chaveSugestao = (s: Sugestao) => (s.tipo === "perto" || s.tipo === "combina" ? `${s.tipo}-${s.lugar.id}` : `${s.tipo}-${s.evento.id}`);
 
-function Cabeca({ icone: Icone, titulo, link, rotulo }: { icone: typeof MapPin; titulo: string; link: string; rotulo: string }) {
+function Cabeca({ icone: Icone, titulo, link, rotulo, comMenu }: { icone: typeof MapPin; titulo: string; link: string; rotulo: string; comMenu?: boolean }) {
   return (
-    <div className="flex items-center gap-2 px-3.5 pb-2.5 pt-3">
+    <div className={clsx("flex items-center gap-2 pb-2.5 pl-3.5 pt-3", comMenu ? "pr-10" : "pr-3.5")}>
       <Icone className="h-[18px] w-[18px] shrink-0 text-destaque" />
       <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{titulo}</span>
       <Link to={link} className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-destaque">
@@ -69,8 +79,9 @@ const rotaPara = (l: Lugar) =>
 
 const BOTAO = "flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full text-[13px] font-semibold";
 
-function CartaoLugar({ s }: { s: Extract<Sugestao, { tipo: "perto" | "combina" }> }) {
+function CartaoLugar({ s, menu }: { s: Extract<Sugestao, { tipo: "perto" | "combina" }>; menu?: MenuSugestao }) {
   const l = s.lugar;
+  const [aberto, setAberto] = useState(false);
   const linha = [l.categoria?.nome, l.bairro, s.distancia != null ? km(s.distancia) : null].filter(Boolean).join(" · ");
   const mov = s.tipo === "perto" ? s.resumo?.movimento : null;
   const vibe =
@@ -80,7 +91,46 @@ function CartaoLugar({ s }: { s: Extract<Sugestao, { tipo: "perto" | "combina" }
   return (
     <>
       {pilar ? (
-        <Cabeca icone={pilar.icone} titulo={pilar.titulo} link={`/lugar/${l.id}`} rotulo="Ver lugar" />
+        <div className="relative">
+          <Cabeca icone={pilar.icone} titulo={pilar.titulo} link={`/lugar/${l.id}`} rotulo="Ver lugar" comMenu={!!menu} />
+          {menu && (
+            <>
+              <button onClick={() => setAberto((a) => !a)} className="absolute right-1 top-2 rounded-full p-1.5 text-suave hover:bg-elevado" aria-label="Mais opções">
+                <MoreVertical className="h-[18px] w-[18px]" />
+              </button>
+              {aberto && (
+                <div className="absolute right-3 top-11 z-20 min-w-[240px] overflow-hidden rounded-xl border border-borda bg-superficie shadow-xl">
+                  <button
+                    onClick={() => {
+                      setAberto(false);
+                      menu.aoOcultar();
+                    }}
+                    className="flex w-full items-center gap-2.5 border-b border-borda px-4 py-3 text-left text-sm hover:bg-elevado"
+                  >
+                    <Ban className="h-4 w-4 shrink-0" />
+                    <span>
+                      Não quero ver este lugar
+                      <span className="block text-[12px] text-suave">Some das sugestões por 30 dias</span>
+                    </span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setAberto(false);
+                      menu.aoVerMenos();
+                    }}
+                    className="flex w-full items-center gap-2.5 px-4 py-3 text-left text-sm hover:bg-elevado"
+                  >
+                    <EyeOff className="h-4 w-4 shrink-0" />
+                    <span>
+                      Ver menos sugestões assim
+                      <span className="block text-[12px] text-suave">Menos "{pilar.titulo}" por 1 semana</span>
+                    </span>
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
       ) : s.tipo === "perto" ? (
         <Cabeca icone={MapPin} titulo="Rolês acontecendo perto de você" link="/mapa" rotulo="Ver mapa" />
       ) : (
@@ -234,10 +284,15 @@ function CartaoGalera({ e }: { e: EventoParaMim }) {
   );
 }
 
-export function CartaoSugestao({ s }: { s: Sugestao }) {
+export interface MenuSugestao {
+  aoOcultar: () => void;
+  aoVerMenos: () => void;
+}
+
+export function CartaoSugestao({ s, menu }: { s: Sugestao; menu?: MenuSugestao }) {
   return (
-    <li className="overflow-hidden rounded-[20px] border border-borda/60 bg-superficie">
-      {s.tipo === "evento" ? <CartaoEvento e={s.evento} /> : s.tipo === "galera" ? <CartaoGalera e={s.evento} /> : <CartaoLugar s={s} />}
+    <li className="relative overflow-hidden rounded-[20px] border border-borda/60 bg-superficie">
+      {s.tipo === "evento" ? <CartaoEvento e={s.evento} /> : s.tipo === "galera" ? <CartaoGalera e={s.evento} /> : <CartaoLugar s={s} menu={menu} />}
     </li>
   );
 }
