@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, ChevronsDown } from "lucide-react";
 import { useSessao } from "@/lib/sessao";
+import { useAbaAtiva } from "@/lib/abaAtiva";
 import { FolhaComentarios } from "@/components/Comentarios";
 import { QuemBrindou } from "@/components/QuemBrindou";
 import { alternarCurtida } from "./conteudo";
@@ -38,6 +39,11 @@ export function VideosEmSequencia({
   const [trilha, setTrilha] = useState<Corte | null>(null);
   const [rota, setRota] = useState<Corte | null>(null);
   const [puxado, setPuxado] = useState(0);
+  // Aberto sobre uma aba (Feed): ao ir para outra tela (ex.: perfil de quem postou), fecha para a tela aparecer.
+  const abaAtiva = useAbaAtiva();
+  useEffect(() => {
+    if (!abaAtiva) fechar();
+  }, [abaAtiva, fechar]);
   const [dica, setDica] = useState(inicial.length > 1);
   const caixa = useRef<HTMLDivElement>(null);
   const puxar = useRef<{ y: number } | null>(null);

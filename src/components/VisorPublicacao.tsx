@@ -10,6 +10,7 @@ import { QuemBrindou } from "./QuemBrindou";
 import { Carrossel } from "./Carrossel";
 import { BotaoCompartilhar } from "./BotaoCompartilhar";
 import { useMudo } from "@/lib/som";
+import { useAbaAtiva } from "@/lib/abaAtiva";
 import { compartilharPublicacao, contarCompartilhamentos } from "@/lib/compartilhamentos";
 
 export interface DadosVisor {
@@ -83,6 +84,11 @@ export function VisorPublicacao({
       window.removeEventListener("keydown", tecla);
     };
   }, [fechar]);
+  // Aberto sobre uma aba (Feed, Perfil): ao ir para outra tela (ex.: perfil de quem postou), fecha para a tela aparecer.
+  const abaAtiva = useAbaAtiva();
+  useEffect(() => {
+    if (!abaAtiva) fechar();
+  }, [abaAtiva, fechar]);
 
   // Arrastar para baixo: a foto acompanha o dedo; passou do ponto, fecha.
   const [puxado, setPuxado] = useState(0);
@@ -186,9 +192,15 @@ export function VisorPublicacao({
         style={{ touchAction: "none" }}
       >
         <div className="flex items-center gap-2.5">
-          <span className={some} onClick={parar}>
-            <Avatar nome={dados.autor.nome} foto={dados.autor.foto} tamanho="sm" ampliar />
-          </span>
+          {dados.autor.link ? (
+            <Link to={dados.autor.link} className={some} onClick={parar} aria-label={`Perfil de ${dados.autor.nome}`}>
+              <Avatar nome={dados.autor.nome} foto={dados.autor.foto} tamanho="sm" />
+            </Link>
+          ) : (
+            <span className={some} onClick={parar}>
+              <Avatar nome={dados.autor.nome} foto={dados.autor.foto} tamanho="sm" ampliar />
+            </span>
+          )}
           <span className="min-w-0 flex-1">
             {nome}
             {dados.local && (
