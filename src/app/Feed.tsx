@@ -25,6 +25,7 @@ import { VideoPost } from "@/components/VideoPost";
 import { VisorPublicacao } from "@/components/VisorPublicacao";
 import { compartilharPublicacao, contarCompartilhamentos } from "@/lib/compartilhamentos";
 import { useMudo } from "@/lib/som";
+import { ordenarComLimites } from "./feedLimites";
 import { Carrossel as CarrosselFotos } from "@/components/Carrossel";
 import { ChipMusica, pararPrevia, tocarPrevia } from "@/components/Musicas";
 import { VideosEmSequencia } from "./VideosEmSequencia";
@@ -122,10 +123,10 @@ export function Feed() {
     void carregarStories();
   }, [carregarStories]);
   useEffect(() => {
-    buscarFeed(usuario).then(setPubs);
+    buscarFeed(usuario).then((l) => setPubs(ordenarComLimites(l)));
     // Nova publicação ou story feitos pelo "+" do topo.
     const atualizar = () => {
-      buscarFeed(usuario).then(setPubs);
+      buscarFeed(usuario).then((l) => setPubs(ordenarComLimites(l)));
       void carregarStories();
     };
     window.addEventListener("rovibes:publicou", atualizar);
