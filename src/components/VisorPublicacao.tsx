@@ -11,6 +11,7 @@ import { Carrossel } from "./Carrossel";
 import { BotaoCompartilhar } from "./BotaoCompartilhar";
 import { useMudo } from "@/lib/som";
 import { useAbaAtiva } from "@/lib/abaAtiva";
+import { useLiberarAoSair } from "@/lib/midiaLeve";
 import { compartilharPublicacao, contarCompartilhamentos } from "@/lib/compartilhamentos";
 
 export interface DadosVisor {
@@ -93,6 +94,8 @@ export function VisorPublicacao({
   // Arrastar para baixo: a foto acompanha o dedo; passou do ponto, fecha.
   const [puxado, setPuxado] = useState(0);
   const puxadoRef = useRef(0);
+  const telaVideo = useRef<HTMLVideoElement>(null);
+  useLiberarAoSair(telaVideo);
   const arrasto = useRef<{ x: number; y: number; id: number; ativo: boolean } | null>(null);
   const arrastou = useRef(false);
   const mudarPuxado = (v: number) => {
@@ -177,7 +180,7 @@ export function VisorPublicacao({
         }}
       >
         {dados.video ? (
-          <video src={dados.video} poster={dados.foto ?? undefined} autoPlay loop playsInline muted={mudo} className="h-full w-full object-contain" />
+          <video ref={telaVideo} src={dados.video} poster={dados.foto ?? undefined} autoPlay loop playsInline muted={mudo} className="h-full w-full object-contain" />
         ) : (dados.fotos?.length ?? 0) > 1 ? (
           <Carrossel fotos={dados.fotos!} cheio className="h-full w-full" />
         ) : (

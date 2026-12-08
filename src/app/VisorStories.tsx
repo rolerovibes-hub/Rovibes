@@ -1,4 +1,5 @@
 import { useMudo } from "@/lib/som";
+import { useLiberarAoSair } from "@/lib/midiaLeve";
 import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Eye, Flag, MapPin, MoreHorizontal, Send, Store, Trash2, Volume2, VolumeX, X } from "lucide-react";
@@ -77,6 +78,9 @@ export function VisorStories({
   const tempoFoto = musicaFoto ? 10000 : DURACAO;
   const duracaoStory = ehVideo ? Math.max(1, Number(story?.duracao ?? 15)) * 1000 : tempoFoto;
   const telaMusica = useRef<HTMLAudioElement>(null);
+  // Cada story que sai solta o vídeo/áudio anterior da memória.
+  useLiberarAoSair(telaVideo, story?.id);
+  useLiberarAoSair(telaMusica, story?.id);
   useEffect(() => {
     const a = telaMusica.current;
     if (!a) return;

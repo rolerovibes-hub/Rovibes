@@ -68,16 +68,22 @@ export function VideosEmSequencia({
     };
   }, [fechar]);
 
+  // Troca o vídeo só quando a rolagem para: rolar rápido não fica dando play/pause em cada vídeo que passa.
+  const parada = useRef<number>();
   const aoRolar = () => {
     const el = caixa.current;
     if (!el) return;
-    const i = Math.round(el.scrollTop / el.clientHeight);
-    if (i !== atual) {
-      setAtual(i);
-      setPausado(false);
-      setDica(false);
-    }
+    setDica(false);
+    window.clearTimeout(parada.current);
+    parada.current = window.setTimeout(() => {
+      const i = Math.round(el.scrollTop / el.clientHeight);
+      if (i !== atual) {
+        setAtual(i);
+        setPausado(false);
+      }
+    }, 110);
   };
+  useEffect(() => () => window.clearTimeout(parada.current), []);
 
   const mudar = (id: string, m: Partial<Corte>) => {
     setLista((l) => l.map((x) => (x.id === id ? { ...x, ...m } : x)));

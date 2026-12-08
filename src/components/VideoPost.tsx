@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { ProgressoVideo } from "./ProgressoVideo";
 import { tocarComSom, useMudo } from "@/lib/som";
+import { liberarMidia, useLiberarAoSair } from "@/lib/midiaLeve";
 
 /** Vídeo de publicação: toca sozinho (mudo) quando aparece na tela e pausa quando sai; toque liga o som (ou abre em tela cheia, com `aoAbrir`). */
 export function VideoPost({
@@ -56,7 +57,14 @@ export function VideoPost({
     };
     document.addEventListener("visibilitychange", voltar);
     obs.observe(el);
-    const aproximar = new IntersectionObserver(([e]) => e.isIntersecting && setPerto(true), { rootMargin: "100% 0px" });
+    // Perto da tela: carrega. Longe (mais de uma tela e meia): solta da memória do aparelho.
+    const aproximar = new IntersectionObserver(
+      ([e]) => {
+        setPerto(e.isIntersecting);
+        if (!e.isIntersecting) liberarMidia(el);
+      },
+      { rootMargin: "150% 0px" },
+    );
     aproximar.observe(el);
     return () => {
       obs.disconnect();
@@ -65,11 +73,18 @@ export function VideoPost({
     };
   }, []);
 
+  useLiberarAoSair(v);
+  // Acabou de carregar e já está na tela: começa a tocar.
+  useEffect(() => {
+    const el = v.current;
+    if (perto && el && naTelaRef.current) tocarComSom(el, mudoRef.current);
+  }, [perto]);
+
   return (
     <div className="relative bg-black">
       <video
         ref={v}
-        src={src}
+        src={perto ? src : undefined}
         poster={capa ?? undefined}
         muted={mudo}
         loop

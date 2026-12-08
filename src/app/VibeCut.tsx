@@ -1,4 +1,5 @@
 import { useMudo } from "@/lib/som";
+import { useLiberarAoSair } from "@/lib/midiaLeve";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IconeConvite, IconePapo } from "@/components/IconesRoVibes";
 import { createPortal } from "react-dom";
@@ -153,16 +154,22 @@ export function VibeCut() {
     if (l.length < POR_VEZ) setFim(true);
   }, [lista, fim, buscar]);
 
+  // Troca o vídeo só quando a rolagem para: rolar rápido não fica dando play/pause em cada vídeo que passa.
+  const parada = useRef<number>();
   const aoRolar = () => {
     const el = caixa.current;
     if (!el) return;
-    const i = Math.round(el.scrollTop / el.clientHeight);
-    if (i !== atual) {
-      setAtual(i);
-      setPausado(false);
-    }
-    if (lista && i >= lista.length - 3) void maisVideos();
+    window.clearTimeout(parada.current);
+    parada.current = window.setTimeout(() => {
+      const i = Math.round(el.scrollTop / el.clientHeight);
+      if (i !== atual) {
+        setAtual(i);
+        setPausado(false);
+      }
+      if (lista && i >= lista.length - 3) void maisVideos();
+    }, 110);
   };
+  useEffect(() => () => window.clearTimeout(parada.current), []);
 
   const brindar = async (c: Corte) => {
     setLista((l) => l?.map((x) => (x.id === c.id ? { ...x, curti: !c.curti, curtidas: x.curtidas + (c.curti ? -1 : 1) } : x)) ?? null);
@@ -329,6 +336,8 @@ export function Video({
   eu: string;
 }) {
   const v = useRef<HTMLVideoElement>(null);
+  // Saiu de perto: solta o vídeo da memória (senão o iPhone vai acumulando e trava).
+  useLiberarAoSair(v, perto);
 
   useEffect(() => {
     const el = v.current;
