@@ -4,7 +4,8 @@ import { CircleMarker, useMap } from "react-leaflet";
 import { LocateFixed, Search, X } from "lucide-react";
 import { Navegacao } from "./Navegacao";
 import { MapaBase, Recentralizar, UBERLANDIA, corDoTema } from "@/components/MapaBase";
-import { PinsLugares } from "./PinsMapa";
+import { PinsLugares, SeloMapa } from "./PinsMapa";
+import { supabase } from "@/lib/supabase";
 import { abertoAgora } from "@/lib/horarios";
 import { useSessao } from "@/lib/sessao";
 import { usePresencaAmigos } from "@/lib/agora";
@@ -52,6 +53,17 @@ export function Mapa() {
   const [navegando, setNavegando] = useState(false);
   const [presentes, setPresentes] = useState<string | null>(null);
   const aoVivo = useLugaresAoVivo();
+  // Selos dos pins (promoção agora, evento hoje, lotado), atualizados a cada 5 minutos.
+  const [selos, setSelos] = useState<Map<string, SeloMapa>>(new Map());
+  useEffect(() => {
+    const buscar = () =>
+      void supabase.rpc("selos_do_mapa").then(({ data, error }) => {
+        if (!error) setSelos(new Map(((data ?? []) as ({ estabelecimento_id: string } & SeloMapa)[]).map((s) => [s.estabelecimento_id, { tipo: s.tipo, texto: s.texto }])));
+      });
+    buscar();
+    const t = window.setInterval(buscar, 5 * 60 * 1000);
+    return () => window.clearInterval(t);
+  }, []);
   const [busca, setBusca] = useState("");
   const [termo, setTermo] = useState("");
   // Espera a pessoa parar de digitar para mexer no mapa.
@@ -103,6 +115,7 @@ export function Mapa() {
           apagado={(l) => (filtro !== "Tudo" || !!achados) && !combina(l)}
           destaque={achados ? combina : undefined}
           aoVivo={aoVivo}
+          selos={selos}
           filtrando={filtro !== "Tudo" && !achados}
           aoClicar={setSelecionado}
           aoClicarAmigos={setPresentes}

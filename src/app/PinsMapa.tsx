@@ -33,8 +33,15 @@ const POSICOES = [
 
 const cacheIcones = new Map<string, L.DivIcon>();
 
-function montarIcone(l: Lugar, h: number, amigos: Amigos | undefined, opts: { foco: boolean; comNome: boolean; aoVivo?: boolean }) {
-  const chave = [l.id, l.logo_url, l.nome, h, opts.foco, opts.comNome, opts.aoVivo, amigos?.identificados, amigos?.anonimos, ...(amigos?.pessoas ?? []).map((p) => p.id)].join("|");
+/** Selo do pin (atualização 080): promoção agora › evento hoje › lotado agora. */
+export interface SeloMapa {
+  tipo: "promocao" | "evento" | "lotado";
+  texto: string;
+}
+const ICONE_SELO: Record<SeloMapa["tipo"], string> = { promocao: "%", evento: "★", lotado: "🔥" };
+
+function montarIcone(l: Lugar, h: number, amigos: Amigos | undefined, opts: { foco: boolean; comNome: boolean; aoVivo?: boolean; selo?: SeloMapa }) {
+  const chave = [l.id, l.logo_url, l.nome, h, opts.foco, opts.comNome, opts.aoVivo, opts.selo?.tipo, opts.selo?.texto, amigos?.identificados, amigos?.anonimos, ...(amigos?.pessoas ?? []).map((p) => p.id)].join("|");
   const pronto = cacheIcones.get(chave);
   if (pronto) return pronto;
   if (cacheIcones.size > 800) cacheIcones.clear();
@@ -43,7 +50,7 @@ function montarIcone(l: Lugar, h: number, amigos: Amigos | undefined, opts: { fo
   return icone;
 }
 
-function criarIcone(l: Lugar, h: number, amigos: Amigos | undefined, opts: { foco: boolean; comNome: boolean; aoVivo?: boolean }) {
+function criarIcone(l: Lugar, h: number, amigos: Amigos | undefined, opts: { foco: boolean; comNome: boolean; aoVivo?: boolean; selo?: SeloMapa }) {
   const w = Math.round(h * 0.75);
   const pessoas = amigos?.pessoas ?? [];
   const extra = (amigos ? amigos.identificados - Math.min(pessoas.length, 3) + amigos.anonimos : 0);
@@ -74,9 +81,15 @@ function criarIcone(l: Lugar, h: number, amigos: Amigos | undefined, opts: { foc
         })
         .join("");
   const logo = l.logo_url ? `<img loading="lazy" src="${esc(l.logo_url)}" alt="" draggable="false" />` : `<span class="pin-inicial">${esc(iniciais(l.nome))}</span>`;
-  const etiqueta = `<span class="pin-etiqueta" style="left:${w + 2}px;top:${Math.round(h * 0.18 - BOLA / 2)}px"><span class="pin-logo">${logo}</span>${
-    opts.comNome ? `<span class="pin-nome">${esc(l.nome)}</span>` : ""
-  }</span>`;
+  const selo = opts.selo;
+  const nome = opts.comNome
+    ? selo
+      ? `<span class="pin-nome-col"><span class="pin-nome">${esc(l.nome)}</span><span class="pin-selo pin-selo-${selo.tipo}">${ICONE_SELO[selo.tipo]} ${esc(selo.texto)}</span></span>`
+      : `<span class="pin-nome">${esc(l.nome)}</span>`
+    : selo
+      ? `<span class="pin-selo-icone pin-selo-${selo.tipo}">${ICONE_SELO[selo.tipo]}</span>`
+      : "";
+  const etiqueta = `<span class="pin-etiqueta" style="left:${w + 2}px;top:${Math.round(h * 0.18 - BOLA / 2)}px"><span class="pin-logo">${logo}</span>${nome}</span>`;
   return L.divIcon({
     className: `pin-rovibes pin-lugar${opts.foco ? " pin-foco" : ""}${opts.aoVivo ? " pin-ao-vivo" : ""}`,
     // pin-corpo: escala e transparência do filtro animadas por CSS (o ícone não é recriado ao trocar de filtro).
@@ -97,10 +110,13 @@ export function PinsLugares({
   apagado,
   destaque,
   aoVivo,
+  selos,
   filtrando,
   aoClicar,
   aoClicarAmigos,
 }: {
+  /** Selo de cada lugar (promoção, evento hoje, lotado). */
+  selos?: Map<string, SeloMapa>;
   lugares: Lugar[];
   amigos: Map<string, Amigos>;
   selecionado: string | null;
@@ -128,7 +144,7 @@ export function PinsLugares({
         const realce = !foco && !!destaque?.(l);
         const fora = apagado(l);
         const h = alturaPin(a?.presentes ?? 0, maximo) + (foco ? 8 : realce ? 6 : 0);
-        const icone = montarIcone(l, h, a, { foco, comNome: comNome || foco || realce, aoVivo: !!aoVivo?.has(l.id) });
+        const icone = montarIcone(l, h, a, { foco, comNome: comNome || foco || realce, aoVivo: !!aoVivo?.has(l.id), selo: selos?.get(l.id) });
         return (
           <PinLugar
             key={l.id}
