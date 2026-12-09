@@ -4,7 +4,6 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
 import { ArrowLeft, ChevronRight, PartyPopper, PenSquare, Search, UserPlus, Users, X } from "lucide-react";
 import { Carregando } from "@/components/Carregando";
-import { IconeConversa } from "@/components/Conversa";
 import { mensagemDeErro, supabase } from "@/lib/supabase";
 import { abrirConversa, ConversaResumo, faltaBanco, horaMensagem, quandoPlano, useAoVivoChat } from "@/lib/chat";
 import { DadosRole, EscolherPessoas, FormularioRole } from "./NovoRole";
@@ -23,10 +22,14 @@ export function Chats() {
   const [nova, setNova] = useState<null | "mensagem" | "role">(params.get("novoRole") !== null ? "role" : null);
   const [erro, setErro] = useState("");
 
+  const [extras, setExtras] = useState<Map<string, ExtraConversa>>(new Map());
   const carregar = useCallback(() => {
     supabase.rpc("minhas_conversas").then(({ data, error }) => {
       if (error) setErro(faltaBanco(error.message) ? "Falta aplicar a atualização 014 do banco." : mensagemDeErro(error));
       setLista((data ?? []) as ConversaResumo[]);
+    });
+    supabase.rpc("extras_conversas").then(({ data, error }) => {
+      if (!error) setExtras(new Map(((data ?? []) as ExtraConversa[]).map((x) => [x.conversa_id, x])));
     });
   }, []);
   useEffect(() => {
@@ -162,20 +165,27 @@ export function Chats() {
         <ul className="mt-1">
           {visiveis.map((c) => {
             const naoLida = c.nao_lidas > 0;
+            const extra = extras.get(c.id);
             return (
               <li key={c.id}>
                 <Link to={`/chat/${c.id}`} className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-elevado">
-                  <IconeConversa tipo={c.tipo} titulo={c.titulo} foto={c.foto} />
+                  <IconeLista c={c} extra={extra} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2">
                       <span className={clsx("min-w-0 flex-1 truncate text-[15px]", naoLida ? "font-bold" : "font-medium")}>{c.titulo}</span>
                       <span className={clsx("shrink-0 text-[12px]", naoLida ? "font-semibold text-texto" : "text-suave")}>{horaMensagem(c.ultima_em)}</span>
                     </span>
                     <span className="flex items-center gap-2">
-                      <span className={clsx("min-w-0 flex-1 truncate text-[14px]", naoLida ? "font-medium text-texto" : "text-suave")}>
-                        {c.ultima_minha ? "Você: " : ""}
-                        {c.ultima_texto ?? ""}
-                      </span>
+                      {extra?.comunidade ? (
+                        <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[#db2777]">
+                          Comunidade · {c.membros} {c.membros === 1 ? "membro" : "membros"}
+                        </span>
+                      ) : (
+                        <span className={clsx("min-w-0 flex-1 truncate text-[14px]", naoLida ? "font-medium text-texto" : "text-suave")}>
+                          {c.ultima_minha ? "Você: " : ""}
+                          {c.ultima_texto ?? ""}
+                        </span>
+                      )}
                       {naoLida && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-magenta" aria-label={`${c.nao_lidas} não lidas`} />}
                     </span>
                     {c.tem_plano && (
@@ -293,4 +303,56 @@ function AoVivoAgora() {
       </ul>
     </section>
   );
+}
+
+type ExtraConversa = { conversa_id: string; comunidade: boolean; rostos: { nome: string; foto_url: string | null }[] };
+
+/** Quadrado arredondado com foto ou iniciais (identidade RoVibes). */
+function Quadro({ foto, nome, classe }: { foto: string | null | undefined; nome: string; classe: string }) {
+  const iniciais = nome.split(" ").filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("") || "?";
+  return foto ? (
+    <img loading="lazy" src={foto} alt="" className={clsx("shrink-0 object-cover", classe)} />
+  ) : (
+    <span className={clsx("flex shrink-0 items-center justify-center bg-destaque-suave font-bold text-destaque", classe)}>{iniciais}</span>
+  );
+}
+
+/**
+ * Ícone de cada conversa na lista (opção B1): todos quadrados arredondados.
+ * Pessoa = foto simples; lugar = contorno laranja; rolê = dois rostos sobrepostos; comunidade = contorno da marca.
+ */
+function IconeLista({ c, extra }: { c: ConversaResumo; extra?: ExtraConversa }) {
+  const nome = c.titulo ?? "?";
+  if (extra?.comunidade)
+    return (
+      <span className="shrink-0 rounded-[15px] bg-gradient-to-br from-[#7c3aed] to-[#db2777] p-[2.5px]">
+        <span className="block rounded-[13px] bg-fundo p-[2px]">
+          <Quadro foto={null} nome={nome.slice(0, 1)} classe="h-[37px] w-[37px] rounded-[11px] text-base" />
+        </span>
+      </span>
+    );
+  if (c.tipo === "estabelecimento")
+    return (
+      <span className="shrink-0 rounded-[15px] p-[2.5px] ring-[2.5px] ring-[#d97706]">
+        {c.foto ? (
+          <Quadro foto={c.foto} nome={nome} classe="h-[39px] w-[39px] rounded-[11px]" />
+        ) : (
+          <span className="flex h-[39px] w-[39px] items-center justify-center rounded-[11px] bg-elevado text-suave">
+            <Store className="h-5 w-5" />
+          </span>
+        )}
+      </span>
+    );
+  if (c.tipo === "role") {
+    const [a, b] = extra?.rostos ?? [];
+    if (a && b)
+      return (
+        <span className="relative h-11 w-11 shrink-0">
+          <Quadro foto={a.foto_url} nome={a.nome} classe="absolute left-0 top-0 h-[30px] w-[30px] rounded-[9px] text-[11px] ring-2 ring-fundo" />
+          <Quadro foto={b.foto_url} nome={b.nome} classe="absolute bottom-0 right-0 h-[30px] w-[30px] rounded-[9px] text-[11px] ring-2 ring-fundo" />
+        </span>
+      );
+    return <Quadro foto={c.foto} nome={nome} classe="h-11 w-11 rounded-[13px] text-base" />;
+  }
+  return <Quadro foto={c.foto} nome={nome} classe="h-11 w-11 rounded-[13px] text-sm" />;
 }
