@@ -177,6 +177,11 @@ export async function enviarParaR2(balde: string, caminho: string, arquivo: Blob
     })();
   } else {
     const nome = `${tipo.startsWith("video/") ? "video" : tipo.startsWith("audio/") ? "audio" : "arquivo"}.${EXT[tipo.split(";")[0]] ?? "bin"}`;
+    // Vídeo do iPhone vem "em pedaços" e trava no Safari: reorganiza num MP4 comum antes de enviar.
+    if (tipo.startsWith("video/mp4")) {
+      const { desfragmentarMp4 } = await import("./mp4Desfragmentar");
+      arquivo = await desfragmentarMp4(arquivo);
+    }
     await enviar(`${base}/${nome}`, arquivo, tipo, token, aoProgresso);
     variantes = { original: nome };
     principal = `${base}/${nome}`;
