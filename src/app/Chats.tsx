@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { IconePapo } from "@/components/IconesRoVibes";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
-import { ArrowLeft, ChevronRight, PartyPopper, PenSquare, Search, UserPlus, X } from "lucide-react";
+import { ArrowLeft, ChevronRight, PartyPopper, PenSquare, Search, UserPlus, Users, X } from "lucide-react";
 import { Carregando } from "@/components/Carregando";
 import { IconeConversa } from "@/components/Conversa";
 import { mensagemDeErro, supabase } from "@/lib/supabase";
@@ -70,6 +70,9 @@ export function Chats() {
         <h1 className="flex-1 text-[22px] font-semibold">{verPedidos ? "Pedidos de mensagem" : "Mensagens"}</h1>
         {!verPedidos && (
           <>
+            <Link to="/comunidades" className="rounded-full p-2 hover:bg-elevado" aria-label="Comunidades">
+              <Users className="h-5 w-5" />
+            </Link>
             <button onClick={() => setNova("role")} className="rounded-full p-2 text-magenta hover:bg-elevado" aria-label="Novo rolê em grupo">
               <PartyPopper className="h-5 w-5" />
             </button>

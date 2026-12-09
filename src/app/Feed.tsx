@@ -28,6 +28,7 @@ import { VisorPublicacao } from "@/components/VisorPublicacao";
 import { compartilharPublicacao, contarCompartilhamentos } from "@/lib/compartilhamentos";
 import { useMudo } from "@/lib/som";
 import { ordenarComLimites, ordenarPorNota } from "./feedLimites";
+import { CartaoComunidade, ComunidadeResumo } from "./Comunidades";
 import { Carrossel as CarrosselFotos } from "@/components/Carrossel";
 import { ChipMusica, pararPrevia, tocarPrevia } from "@/components/Musicas";
 import { VideosEmSequencia } from "./VideosEmSequencia";
@@ -62,6 +63,12 @@ export function Feed() {
   const [meuStory, setMeuStory] = useState(false);
   const [totais, setTotais] = useState<Map<string, number>>(new Map());
   const [compart, setCompart] = useState<Map<string, number>>(new Map());
+  // Comunidades sugeridas (passo 8): 1 a cada 20 posts; o banco só devolve para contas com 7 dias ou mais.
+  const [comunidades, setComunidades] = useState<ComunidadeResumo[]>([]);
+  useEffect(() => {
+    if (!usuario) return;
+    supabase.rpc("comunidade_sugerida").then(({ data, error }) => !error && setComunidades((data ?? []) as ComunidadeResumo[]));
+  }, [usuario]);
   const [comentando, setComentando] = useState<{ tipo: "lugar" | "pessoa"; id: string } | null>(null);
   const [abertaId, setAbertaId] = useState<string | null>(null);
   // Som do Feed: uma publicação por vez (vídeo ou fotos com música), pelo botão ao lado da taça.
@@ -497,6 +504,7 @@ export function Feed() {
               return (
                 <Fragment key={p.id}>
                 {sugestao && sugestaoComMenu(sugestao)}
+                {indice % 20 === 10 && comunidades[(indice - 10) / 20] && <CartaoComunidade c={comunidades[(indice - 10) / 20]} />}
                 {aviso ? (
                   <li className="flex items-center gap-3 rounded-[20px] border border-dashed border-borda bg-superficie px-4 py-3.5">
                     <span className="min-w-0 flex-1 text-[14px]">

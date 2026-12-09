@@ -12,6 +12,8 @@ import { PuxarParaAtualizar } from "./components/PuxarParaAtualizar";
 
 // Telas carregadas só quando abertas (o app abre mais rápido): Business, Gestão, equipe e telas menos usadas.
 const Chats = lazy(() => import("./app/Chats").then((m) => ({ default: m.Chats })));
+const Comunidades = lazy(() => import("./app/Comunidades").then((m) => ({ default: m.Comunidades })));
+const ComunidadePagina = lazy(() => import("./app/ComunidadePagina").then((m) => ({ default: m.ComunidadePagina })));
 const Perfil = lazy(() => import("./app/Perfil").then((m) => ({ default: m.Perfil })));
 const PrimeiraVibe = lazy(() => import("./app/PrimeiraVibe").then((m) => ({ default: m.PrimeiraVibe })));
 const LugarPagina = lazy(() => import("./app/LugarPagina").then((m) => ({ default: m.LugarPagina })));
@@ -94,6 +96,8 @@ export default function App() {
         <Route path="conta" element={carregar(<DadosConta />)} />
         <Route path="live/:id" element={carregar(<AssistirLive />)} />
         <Route path="chats" element={carregar(<Chats />)} />
+        <Route path="comunidades" element={carregar(<Comunidades />)} />
+        <Route path="comunidade/:id" element={carregar(<ComunidadePagina />)} />
         <Route path="chat/:id" element={carregar(<ConversaPagina />)} />
         <Route path="ao-vivo/:estab" element={carregar(<AoVivoPagina />)} />
         <Route path="promoter" element={carregar(<AreaPromoter />)} />
