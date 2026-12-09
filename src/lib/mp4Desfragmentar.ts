@@ -250,7 +250,7 @@ export function desfragmentarBytes(buf: ArrayBuffer): Uint8Array | null {
 export async function desfragmentarMp4(arquivo: Blob): Promise<Blob> {
   try {
     const novo = desfragmentarBytes(await arquivo.arrayBuffer());
-    return novo ? new Blob([novo], { type: "video/mp4" }) : arquivo;
+    return novo ? new Blob([novo as Uint8Array<ArrayBuffer>], { type: "video/mp4" }) : arquivo;
   } catch {
     return arquivo;
   }
