@@ -1,3 +1,4 @@
+import { tocarSomAviso } from "./somAviso";
 import { supabase } from "./supabase";
 import { gravar, ler } from "./armazenamento";
 
@@ -127,7 +128,12 @@ export async function desativarPush(): Promise<void> {
  * Ao abrir o App: se as notificações já estão permitidas, renova o registro do aparelho
  * e prepara o toque na notificação (abre a tela certa) e o aviso com o App aberto.
  */
-export async function iniciarPush(abrir: (link: string) => void, avisar: (n: { titulo: string; texto: string; link: string }) => void) {
+export async function iniciarPush(abrir: (link: string) => void, avisarSemSom: (n: { titulo: string; texto: string; link: string }) => void) {
+  // Toda notificação que chega com o App aberto toca o "tim-tim" do RoVibes.
+  const avisar = (n: { titulo: string; texto: string; link: string }) => {
+    tocarSomAviso();
+    avisarSemSom(n);
+  };
   // Mantém o banco sabendo o endereço da função de envio (barato: uma chamada por abertura do App).
   void supabase.functions.invoke("enviar-push", { method: "GET" }).catch(() => undefined);
   if ("serviceWorker" in navigator && !ehApp()) {
