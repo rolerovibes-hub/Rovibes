@@ -1,0 +1,33 @@
+name: diag-iphone
+on:
+  push:
+    branches: [diag-iphone]
+jobs:
+  webkit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i -s playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps webkit >/dev/null 2>&1
+      - run: |
+          cat > t.mjs <<'X'
+          import { webkit, devices } from "playwright";
+          const b = await webkit.launch();
+          const c = await b.newContext({ ...devices["iPhone 13"] });
+          const p = await c.newPage();
+          const erros = [];
+          p.on("pageerror", (e) => erros.push("pageerror: " + String(e.message).slice(0, 300)));
+          p.on("console", (m) => m.type() === "error" && erros.push("console: " + m.text().slice(0, 300)));
+          p.on("requestfailed", (r) => erros.push("falhou: " + r.url().slice(0, 120) + " " + (r.failure()?.errorText ?? "")));
+          const r = await p.goto("https://rovibes.vercel.app/", { waitUntil: "load", timeout: 60000 });
+          console.log("status", r?.status());
+          await p.waitForTimeout(8000);
+          console.log("titulo", await p.title());
+          console.log("texto", (await p.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").slice(0, 200));
+          await p.screenshot({ path: "tela.png" });
+          for (const e of erros) console.log(e);
+          await b.close();
+          X
+          node t.mjs
+      - uses: actions/upload-artifact@v4
+        with: { name: tela, path: tela.png }
