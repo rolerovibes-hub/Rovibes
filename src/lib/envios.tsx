@@ -265,6 +265,34 @@ export function EnviosProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, [proximo]);
 
+  // Saiu do app no meio do envio (ex.: foi para o WhatsApp): o iPhone congela o envio e ele falha.
+  // Ao voltar para o app (ou a internet voltar), tenta de novo sozinho, até 3 vezes por publicação.
+  // Vídeo que precisa ser refeito com música fica esperando o toque em ↻ (o navegador só libera o som assim).
+  const tentativasAuto = useRef(new Map<string, number>());
+  useEffect(() => {
+    const retomar = () => {
+      if (document.visibilityState === "hidden") return;
+      for (const e of lista.current) {
+        if (e.estado !== "erro" && e.estado !== "rascunho") continue;
+        const m = e.pedido.midia;
+        if (m.tipo === "video" && m.regravar) continue;
+        const n = tentativasAuto.current.get(e.id) ?? 0;
+        if (n >= 3) continue;
+        tentativasAuto.current.set(e.id, n + 1);
+        tentarDeNovo(e.id);
+      }
+    };
+    document.addEventListener("visibilitychange", retomar);
+    window.addEventListener("online", retomar);
+    // Ao abrir o app, os rascunhos que ficaram de envios interrompidos também seguem sozinhos.
+    const t = window.setTimeout(retomar, 3000);
+    return () => {
+      document.removeEventListener("visibilitychange", retomar);
+      window.removeEventListener("online", retomar);
+      window.clearTimeout(t);
+    };
+  }, [tentarDeNovo]);
+
   // Fechar o app no meio do envio: a publicação fica guardada e continua depois, mas avisa mesmo assim.
   const ativos = envios.some((e) => e.estado === "preparando" || e.estado === "enviando");
   useEffect(() => {
