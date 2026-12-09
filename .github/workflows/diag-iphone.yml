@@ -19,6 +19,7 @@ jobs:
           p.on("pageerror", (e) => erros.push("pageerror: " + String(e.message).slice(0, 300)));
           p.on("console", (m) => m.type() === "error" && erros.push("console: " + m.text().slice(0, 300)));
           p.on("requestfailed", (r) => erros.push("falhou: " + r.url().slice(0, 120) + " " + (r.failure()?.errorText ?? "")));
+          for (const u of ["https://rovibes.com.br/", "https://www.rovibes.com.br/", "https://rovibes.vercel.app/lugar/x"]) { try { const r0 = await p.goto(u, { waitUntil: "load", timeout: 30000 }); await p.waitForTimeout(4000); console.log("url", u, "->", p.url(), r0?.status(), (await p.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").slice(0, 80)); } catch (e) { console.log("url", u, "ERRO", String(e.message).slice(0, 150)); } }
           const r = await p.goto("https://rovibes.vercel.app/", { waitUntil: "load", timeout: 60000 });
           console.log("status", r?.status());
           await p.waitForTimeout(8000);
