@@ -6,7 +6,7 @@ import clsx from "clsx";
 let somBrinde: HTMLAudioElement | null = null;
 const prepararSom = () => {
   if (somBrinde || typeof Audio === "undefined") return;
-  somBrinde = new Audio("/sons/brinde.mp3");
+  somBrinde = new Audio("/sons/brinde-timtim.mp3");
   somBrinde.preload = "auto";
   somBrinde.volume = 0.7;
 };
