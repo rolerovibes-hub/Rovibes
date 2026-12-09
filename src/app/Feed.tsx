@@ -27,7 +27,7 @@ import { VideoPost } from "@/components/VideoPost";
 import { VisorPublicacao } from "@/components/VisorPublicacao";
 import { compartilharPublicacao, contarCompartilhamentos } from "@/lib/compartilhamentos";
 import { useMudo } from "@/lib/som";
-import { ordenarComLimites } from "./feedLimites";
+import { ordenarComLimites, ordenarPorNota } from "./feedLimites";
 import { Carrossel as CarrosselFotos } from "@/components/Carrossel";
 import { ChipMusica, pararPrevia, tocarPrevia } from "@/components/Musicas";
 import { VideosEmSequencia } from "./VideosEmSequencia";
@@ -215,10 +215,10 @@ export function Feed() {
     void carregarStories();
   }, [carregarStories]);
   useEffect(() => {
-    buscarFeed(usuario).then((l) => setPubs(ordenarComLimites(l)));
+    buscarFeed(usuario).then(ordenarPorNota).then((l) => setPubs(ordenarComLimites(l)));
     // Nova publicação ou story feitos pelo "+" do topo.
     const atualizar = () => {
-      buscarFeed(usuario).then((l) => setPubs(ordenarComLimites(l)));
+      buscarFeed(usuario).then(ordenarPorNota).then((l) => setPubs(ordenarComLimites(l)));
       void carregarStories();
     };
     window.addEventListener("rovibes:publicou", atualizar);
@@ -508,7 +508,7 @@ export function Feed() {
                     </button>
                   </li>
                 ) : (
-                <li className="relative overflow-hidden rounded-[20px] border border-borda/60 bg-superficie">
+                <li data-medir={ehPessoa ? (ondeFoi?.id ? `feed|${ondeFoi.id}|` : undefined) : `feed|${p.estabelecimento.id}|`} className="relative overflow-hidden rounded-[20px] border border-borda/60 bg-superficie">
                   {/* Quem publicou, onde e quando */}
                   <div className="flex items-center gap-2.5 px-3 pb-2 pt-3">
                     <Link to={linkAutor} className="flex min-w-0 flex-1 items-center gap-2.5">

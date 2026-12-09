@@ -190,7 +190,7 @@ function Explorar() {
                   const am = amigos.get(l.id);
                   const evento = eventos.find((e) => e.estabelecimento?.id === l.id && ehHoje(e.inicio));
                   return (
-                    <li key={l.id} className="overflow-hidden rounded-[20px] border border-borda bg-superficie">
+                    <li key={l.id} data-medir={`descobrir|${l.id}|`} className="overflow-hidden rounded-[20px] border border-borda bg-superficie">
                       <div className="relative">
                       <Link to={`/lugar/${l.id}`} className="relative block h-[178px] bg-gradient-to-br from-[#4c1d95] to-[#be185d]">
                         {l.capa_url && <img src={l.capa_url} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />}
@@ -491,7 +491,7 @@ export function Descobrir() {
               <h2 className="mb-1 px-4 font-semibold">Melhores resultados</h2>
               <ul className="divide-y divide-borda">
                 {melhores.map((r) => (
-                  <li key={`${r.tipo}-${r.id}`}>
+                  <li key={`${r.tipo}-${r.id}`} data-medir={r.tipo === "lugar" ? `descobrir|${r.id}|` : undefined}>
                     <LinhaResultado r={r} aoAbrir={lembrar} />
                   </li>
                 ))}
@@ -509,7 +509,7 @@ export function Descobrir() {
                 </h2>
                 <ul className="divide-y divide-borda">
                   {lista.map((r) => (
-                    <li key={`${r.tipo}-${r.id}`}>
+                    <li key={`${r.tipo}-${r.id}`} data-medir={r.tipo === "lugar" ? `descobrir|${r.id}|` : undefined}>
                       <LinhaResultado r={r} aoAbrir={lembrar} />
                     </li>
                   ))}

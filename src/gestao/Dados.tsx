@@ -637,3 +637,114 @@ export function BuscasVazias() {
     </section>
   );
 }
+
+// ============================================================
+// Produto · medição do algoritmo (passo 7 do plano)
+// ============================================================
+const NOME_SUPERFICIE: Record<string, string> = {
+  feed: "Feed (posts)",
+  feed_sugestao: "Feed (sugestões)",
+  descobrir: "Pesquisar",
+  mapa: "Mapa",
+  vibecut: "VibeCut",
+  notificacao: "Notificações",
+};
+const NOME_PILAR: Record<string, string> = { conhecido: "Conhecido", afinidade: "Novo com afinidade", possibilidade: "Possibilidade", "—": "—" };
+type LinhaAlgoritmo = {
+  superficie: string;
+  pilar: string;
+  pessoas: number;
+  vistos: number;
+  abertos: number;
+  decisoes: number;
+  taxa_abertura: number | null;
+  taxa_decisao: number | null;
+};
+
+export function PainelAlgoritmo() {
+  const [dias, setDias] = useState("30");
+  const [lista, setLista] = useState<LinhaAlgoritmo[] | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => {
+    setLista(null);
+    setErro(null);
+    supabase.rpc("painel_algoritmo", { p_dias: Number(dias) }).then(({ data: d, error }) => {
+      if (error) setErro(error.message);
+      setLista((d ?? []) as LinhaAlgoritmo[]);
+    });
+  }, [dias]);
+  const total = (lista ?? []).reduce((t, l) => ({ vistos: t.vistos + l.vistos, abertos: t.abertos + l.abertos, decisoes: t.decisoes + l.decisoes }), { vistos: 0, abertos: 0, decisoes: 0 });
+  const pct = (v: number | null) => (v == null ? "—" : `${String(v).replace(".", ",")}%`);
+  return (
+    <section className="cartao overflow-hidden">
+      <div className="border-b border-borda p-3">
+        <Chips
+          valor={dias}
+          mudar={setDias}
+          opcoes={[
+            ["7", "7 dias"],
+            ["30", "30 dias"],
+            ["90", "90 dias"],
+          ]}
+        />
+        <p className="mt-2 text-[12px] text-suave">
+          Decisão de rolê = marcar rolê, check-in, salvar, como chegar, pedido ou ingresso, contada para a última tela em que o lugar foi mostrado nas 24 h anteriores.
+        </p>
+      </div>
+      {lista === null ? (
+        <p className="p-6 text-center text-sm text-suave">Carregando...</p>
+      ) : erro ? (
+        <p className="p-6 text-center text-sm text-suave">{erro}</p>
+      ) : lista.length === 0 ? (
+        <p className="p-10 text-center text-sm text-suave">Ainda não há dados no período.</p>
+      ) : (
+        <>
+          <div className="grid grid-cols-3 gap-2 border-b border-borda p-3 text-center">
+            <div>
+              <p className="text-lg font-bold">{total.vistos}</p>
+              <p className="text-[12px] text-suave">Mostrados</p>
+            </div>
+            <div>
+              <p className="text-lg font-bold">{total.abertos}</p>
+              <p className="text-[12px] text-suave">Abertos</p>
+            </div>
+            <div>
+              <p className="text-lg font-bold">{total.decisoes}</p>
+              <p className="text-[12px] text-suave">Decisões de rolê</p>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-[12px] text-suave">
+                <tr className="border-b border-borda">
+                  <th className="px-4 py-2 font-medium">Tela</th>
+                  <th className="px-2 py-2 font-medium">Pilar</th>
+                  <th className="px-2 py-2 text-right font-medium">Pessoas</th>
+                  <th className="px-2 py-2 text-right font-medium">Mostrados</th>
+                  <th className="px-2 py-2 text-right font-medium">Abertos</th>
+                  <th className="px-2 py-2 text-right font-medium">Decisões</th>
+                  <th className="px-2 py-2 text-right font-medium">Abertura</th>
+                  <th className="px-4 py-2 text-right font-medium">Decisão</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-borda">
+                {lista.map((l) => (
+                  <tr key={`${l.superficie}-${l.pilar}`}>
+                    <td className="px-4 py-2 font-medium">{NOME_SUPERFICIE[l.superficie] ?? l.superficie}</td>
+                    <td className="px-2 py-2 text-suave">{NOME_PILAR[l.pilar] ?? l.pilar}</td>
+                    <td className="px-2 py-2 text-right">{l.pessoas}</td>
+                    <td className="px-2 py-2 text-right">{l.vistos}</td>
+                    <td className="px-2 py-2 text-right">{l.abertos}</td>
+                    <td className="px-2 py-2 text-right">{l.decisoes}</td>
+                    <td className="px-2 py-2 text-right text-suave">{pct(l.taxa_abertura)}</td>
+                    <td className="px-4 py-2 text-right font-semibold">{pct(l.taxa_decisao)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

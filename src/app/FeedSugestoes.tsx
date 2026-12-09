@@ -290,8 +290,11 @@ export interface MenuSugestao {
 }
 
 export function CartaoSugestao({ s, menu }: { s: Sugestao; menu?: MenuSugestao }) {
+  // Medição (passo 7): qual lugar foi mostrado e de qual pilar.
+  const estab = s.tipo === "perto" || s.tipo === "combina" ? s.lugar.id : s.tipo === "evento" ? s.evento.estabelecimento?.id : null;
+  const medir = estab ? `feed_sugestao|${estab}|${s.tipo === "perto" ? s.pilar ?? "" : ""}` : undefined;
   return (
-    <li className="relative overflow-hidden rounded-[20px] border border-borda/60 bg-superficie">
+    <li data-medir={medir} className="relative overflow-hidden rounded-[20px] border border-borda/60 bg-superficie">
       {s.tipo === "evento" ? <CartaoEvento e={s.evento} /> : s.tipo === "galera" ? <CartaoGalera e={s.evento} /> : <CartaoLugar s={s} menu={menu} />}
     </li>
   );

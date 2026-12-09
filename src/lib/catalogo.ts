@@ -101,6 +101,7 @@ export const CATALOGO: Aplicativo[] = [
   { codigo: "S2208", nome: "Pagamentos e reembolsos", area: "Administração", icone: CreditCard, fase: 9 },
   { codigo: "S2209", nome: "Registro de segurança", area: "Administração", icone: ShieldCheck, fase: 9 },
   { codigo: "S2210", nome: "Buscas sem resultado", area: "Administração", icone: TrendingUp, fase: 9 },
+  { codigo: "S2211", nome: "Algoritmo · medição", area: "Administração", icone: TrendingUp, fase: 9 },
 ];
 
 export const AREAS: Area[] = ["Estabelecimento", "Vitrine", "Conteúdo", "Operação", "Equipe", "Administração"];

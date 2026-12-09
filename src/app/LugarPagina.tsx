@@ -390,10 +390,11 @@ export function LugarPagina() {
           {ponto ? (
             <ItemFolha icone={Navigation} texto="Como chegar" acao={() => {
                 setMais(false);
+                registrarSinal(lugar.id, "como_chegar");
                 setNavegando(true);
               }} />
           ) : (
-            <a href={rota} target="_blank" rel="noreferrer" className="flex w-full items-center gap-3 px-5 py-3.5 hover:bg-elevado">
+            <a href={rota} target="_blank" rel="noreferrer" onClick={() => registrarSinal(lugar.id, "como_chegar")} className="flex w-full items-center gap-3 px-5 py-3.5 hover:bg-elevado">
               <Navigation className="h-5 w-5 text-destaque" />
               Como chegar
             </a>

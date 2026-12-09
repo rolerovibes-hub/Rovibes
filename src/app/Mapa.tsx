@@ -1,3 +1,4 @@
+import { registrarExposicao } from "@/lib/medicao";
 import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
 import { CircleMarker, useMap } from "react-leaflet";
@@ -121,7 +122,10 @@ export function Mapa() {
           aoVivo={aoVivo}
           selos={selos}
           filtrando={filtro !== "Tudo" && !achados}
-          aoClicar={setSelecionado}
+          aoClicar={(id: string) => {
+            setSelecionado(id);
+            registrarExposicao("mapa", id, "abriu");
+          }}
           aoClicarAmigos={setPresentes}
         />
         <EnquadrarBusca pontos={pontosBusca} />

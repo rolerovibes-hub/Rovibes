@@ -1,4 +1,5 @@
 import type { PublicacaoApp } from "./conteudo";
+import { supabase } from "@/lib/supabase";
 
 /**
  * Ordem do feed com limites e alternância (plano do algoritmo, passo 2):
@@ -41,4 +42,20 @@ export function ordenarComLimites(lista: PublicacaoApp[]): PublicacaoApp[] {
     saida.push(fila.splice(melhor, 1)[0]);
   }
   return saida;
+}
+
+/**
+ * Passo 6 do plano: cada post ganha uma nota (relevância × frescor × qualidade × contexto − penalidades),
+ * calculada no banco, e o feed sai da maior para a menor nota (em vez de só por data).
+ * Se o banco não responder, mantém a ordem que veio.
+ */
+export async function ordenarPorNota(lista: PublicacaoApp[]): Promise<PublicacaoApp[]> {
+  if (lista.length < 2) return lista;
+  const { data, error } = await supabase.rpc("feed_notas", { p_itens: lista.map((p) => ({ tipo: p.tipo === "pessoa" ? "pessoa" : "lugar", id: p.id })) });
+  if (error || !data) return lista;
+  const nota = new Map(((data ?? []) as { tipo: string; id: string; nota: number }[]).map((x) => [`${x.tipo}:${x.id}`, Number(x.nota)]));
+  return lista
+    .map((p, i) => ({ p, i, n: nota.get(`${p.tipo === "pessoa" ? "pessoa" : "lugar"}:${p.id}`) ?? -1 }))
+    .sort((a, b) => b.n - a.n || a.i - b.i)
+    .map((x) => x.p);
 }

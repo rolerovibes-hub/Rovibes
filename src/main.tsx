@@ -13,6 +13,7 @@ import { SessaoProvider } from "./lib/sessao";
 import App from "./App";
 import { ErroGeral } from "./components/ErroGeral";
 import { instalarFotosLeves } from "./lib/fotosLeves";
+import { instalarMedicao } from "./lib/medicao";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
@@ -30,6 +31,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 
 // Fotos do R2 no tamanho certo para cada espaço (menos memória e dados; evita travar o celular).
 instalarFotosLeves();
+instalarMedicao();
 
 // App em segundo plano: pausa vídeos e músicas (evita baixar e repetir mídia sem ninguém vendo).
 document.addEventListener("visibilitychange", () => {
