@@ -309,7 +309,7 @@ export function LugarPagina() {
         )}
 
         <div className="mt-4 grid grid-cols-[1fr_auto] gap-2">
-          <BotaoRole lugar={lugar} antes={exigirLogin} aoFazerCheckin={() => setCheckinAberto(true)} className="botao-principal h-11 rounded-full text-[15px]" />
+          <BotaoRole lugar={lugar} presente={usuario ? !!presenca : undefined} antes={exigirLogin} aoFazerCheckin={() => setCheckinAberto(true)} className="botao-principal h-11 rounded-full text-[15px]" />
           <button
             onClick={() => exigirLogin() && void relacao.alternarSeguir().then(() => {
                 if (!relacao.seguindo) registrarSinal(lugar.id, "seguiu");

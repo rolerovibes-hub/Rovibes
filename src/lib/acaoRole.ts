@@ -74,7 +74,8 @@ export interface LugarAcao {
   longitude?: number | null;
 }
 
-export function useAcaoRole(lugar: LugarAcao | null | undefined): AcaoRole {
+/** `presente`: a própria tela já sabe se há check-in ali (vale na hora, sem esperar a lista geral se atualizar). */
+export function useAcaoRole(lugar: LugarAcao | null | undefined, presente?: boolean): AcaoRole {
   const { ondeEstou } = useAcessoRapido();
   const pos = usePosicao();
   const [, redesenhar] = useState(0);
@@ -88,7 +89,7 @@ export function useAcaoRole(lugar: LugarAcao | null | undefined): AcaoRole {
     return () => void ouvintes.delete(f);
   }, [id, temCoords, pos]);
   if (!lugar) return "marcar";
-  if (ondeEstou?.id === lugar.id) return "cardapio";
+  if (presente ?? ondeEstou?.id === lugar.id) return "cardapio";
   const ponto: [number, number] | null | undefined = temCoords ? [lugar.latitude!, lugar.longitude!] : coords.get(lugar.id);
   if (pos && ponto && distanciaKm(pos, ponto) <= PERTO_KM) return "checkin";
   return "marcar";

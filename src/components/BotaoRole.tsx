@@ -17,6 +17,7 @@ export function BotaoRole({
   corIcone,
   antes,
   aoFazerCheckin,
+  presente,
 }: {
   lugar: LugarAcao;
   className: string;
@@ -27,9 +28,11 @@ export function BotaoRole({
   antes?: () => boolean;
   /** Na própria página do lugar: abre a folha de check-in ali mesmo. */
   aoFazerCheckin?: () => void;
+  /** Na própria página do lugar: já com check-in ali → Cardápio na hora; saiu → volta ao check-in. */
+  presente?: boolean;
 }) {
   const navegar = useNavigate();
-  const acao = useAcaoRole(lugar);
+  const acao = useAcaoRole(lugar, presente);
   const Icone = acao === "checkin" ? MapPinCheck : acao === "cardapio" ? UtensilsCrossed : PartyPopper;
   const agir = () => {
     if (antes && !antes()) return;
