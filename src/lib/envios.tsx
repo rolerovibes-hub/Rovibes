@@ -60,9 +60,12 @@ export function EnviosProvider({ children }: { children: ReactNode }) {
   const lista = useRef<Envio[]>([]);
   lista.current = envios;
 
-  // O andamento do envio não aparece na tela: mudança só de progresso não redesenha nada (o app segue leve enquanto envia).
+  // Andamento do envio (barra fina no topo): só redesenha a cada 4% de avanço, para o app seguir leve enquanto envia.
   const mudar = useCallback((id: string, m: Partial<Envio>) => {
-    if (Object.keys(m).every((k) => k === "progresso")) return;
+    if (Object.keys(m).every((k) => k === "progresso")) {
+      const atual = lista.current.find((e) => e.id === id)?.progresso ?? 0;
+      if (Math.abs((m.progresso ?? 0) - atual) < 0.04) return;
+    }
     setEnvios((l) => l.map((e) => (e.id === id ? { ...e, ...m } : e)));
   }, []);
 

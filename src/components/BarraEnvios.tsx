@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Check, RotateCcw, X } from "lucide-react";
 import { useEnvios } from "@/lib/envios";
 
@@ -52,5 +53,48 @@ export function BarraEnvios() {
         ),
       )}
     </div>
+  );
+}
+
+/**
+ * Andamento dos envios (opção C aprovada): quantos já foram e quanto falta do lote atual.
+ * O lote começa quando o primeiro envio entra e termina quando não sobra nenhum preparando/enviando.
+ */
+function useAndamentoEnvios() {
+  const { envios } = useEnvios();
+  const lote = useRef<Set<string>>(new Set());
+  const ativos = envios.filter((e) => e.estado === "preparando" || e.estado === "enviando");
+  if (!ativos.length) {
+    lote.current = new Set();
+    return null;
+  }
+  for (const e of ativos) lote.current.add(e.id);
+  const total = lote.current.size;
+  const feitos = total - ativos.length;
+  const atual = ativos[0];
+  const fracao = Math.min(1, Math.max(0.03, (feitos + (atual?.progresso ?? 0)) / total));
+  return { atual: Math.min(total, feitos + 1), total, fracao };
+}
+
+/** Linha fina de progresso no alto da tela enquanto envia. */
+export function ProgressoEnvios() {
+  const a = useAndamentoEnvios();
+  if (!a) return null;
+  return (
+    <div className="pointer-events-none fixed inset-x-0 z-[70] h-[3px] bg-destaque-suave" style={{ top: "env(safe-area-inset-top)" }} role="progressbar" aria-valuenow={Math.round(a.fracao * 100)}>
+      <div className="h-full rounded-r-full bg-gradient-to-r from-[#7c3aed] to-[#db2777] transition-[width] duration-500" style={{ width: `${a.fracao * 100}%` }} />
+    </div>
+  );
+}
+
+/** Selinho "Enviando 2/5" ao lado do + do topo. */
+export function SeloEnvios() {
+  const a = useAndamentoEnvios();
+  if (!a) return null;
+  return (
+    <span className="mr-1 inline-flex items-center gap-1.5 rounded-full bg-destaque-suave px-2.5 py-1 text-[12.5px] font-semibold text-destaque" role="status">
+      <span className="h-3 w-3 animate-spin rounded-full border-2 border-destaque/30 border-t-destaque" />
+      Enviando {a.atual}/{a.total}
+    </span>
   );
 }

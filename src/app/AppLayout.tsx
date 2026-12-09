@@ -13,7 +13,7 @@ import { MenuFlutuante } from "./AcessoRapido";
 import { NovoStory } from "./NovoStory";
 import { EnviosProvider } from "@/lib/envios";
 import { AbasPermanentes } from "./AbasPermanentes";
-import { BarraEnvios } from "@/components/BarraEnvios";
+import { BarraEnvios, ProgressoEnvios, SeloEnvios } from "@/components/BarraEnvios";
 import { iniciarPush } from "@/lib/push";
 
 const ABAS = [
@@ -44,6 +44,7 @@ export function AppLayout() {
       <EnviosProvider>
         <Estrutura />
         <BarraEnvios />
+        <ProgressoEnvios />
       </EnviosProvider>
     </AcessoRapidoProvider>
   );
@@ -93,6 +94,7 @@ function Estrutura() {
           <Marca />
         </Link>
         <span className="flex items-center">
+          <SeloEnvios />
           <button onClick={() => setPublicar(true)} className="rounded-full p-2 text-texto hover:bg-elevado" aria-label="Nova publicação ou story">
             <PlusSquare className="h-6 w-6" />
           </button>
