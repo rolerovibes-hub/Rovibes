@@ -1,0 +1,12 @@
+name: diag-midia
+on:
+  push:
+    branches: [diag-midia]
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for i in 1 2 3; do curl -s -o /dev/null -w "saude %{http_code} %{time_total}s\n" https://midia.rovibes.com.br/saude; done
+          curl -s https://midia.rovibes.com.br/saude; echo
+          curl -s -o /dev/null -w "put-sem-login %{http_code}\n" -X PUT -H "content-type: image/webp" --data-binary "x" https://midia.rovibes.com.br/m/u/00000000-0000-0000-0000-000000000000/teste/00000000/1280.webp
