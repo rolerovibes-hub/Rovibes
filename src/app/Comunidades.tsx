@@ -88,14 +88,14 @@ function LinhaComunidade({ c }: { c: ComunidadeResumo }) {
   );
 }
 
-type Gosto = { id: string; nome: string; emoji: string | null };
+type Gosto = { id: number; nome: string; emoji: string | null };
 
 function FolhaCriar({ fechar }: { fechar: () => void }) {
   const navegar = useNavigate();
   const [nome, setNome] = useState("");
   const [descricao, setDescricao] = useState("");
   const [bairro, setBairro] = useState("");
-  const [gosto, setGosto] = useState<string | null>(null);
+  const [gosto, setGosto] = useState<number | null>(null);
   const [gostos, setGostos] = useState<Gosto[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);

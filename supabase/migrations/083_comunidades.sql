@@ -8,7 +8,7 @@ create table if not exists public.comunidades (
   id uuid primary key default gen_random_uuid(),
   nome text not null check (char_length(btrim(nome)) between 3 and 50),
   descricao text check (char_length(descricao) <= 300),
-  gosto_id uuid references public.gostos(id) on delete set null,
+  gosto_id smallint references public.gostos(id) on delete set null,
   bairro text check (char_length(bairro) <= 60),
   conversa_id uuid not null unique references public.conversas(id) on delete cascade,
   criada_por uuid not null references auth.users(id) on delete cascade,
@@ -25,9 +25,7 @@ create table if not exists public.comunidade_membros (
 create index if not exists comunidade_membros_usuario_idx on public.comunidade_membros (usuario_id);
 alter table public.comunidades enable row level security;
 alter table public.comunidade_membros enable row level security;
-drop policy if exists comunidades_ver on public.comunidades;
 create policy comunidades_ver on public.comunidades for select to authenticated using (situacao = 'ativa');
-drop policy if exists comunidade_membros_ver on public.comunidade_membros;
 create policy comunidade_membros_ver on public.comunidade_membros for select to authenticated using (true);
 -- Gravação só pelas funções abaixo.
 
@@ -45,7 +43,7 @@ begin
   return new;
 end $$;
 
-create or replace function public.criar_comunidade(p_nome text, p_descricao text, p_gosto uuid, p_bairro text)
+create or replace function public.criar_comunidade(p_nome text, p_descricao text, p_gosto smallint, p_bairro text)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare v_conversa uuid; v_id uuid;
 begin
@@ -112,8 +110,7 @@ begin
   end if;
   return new;
 end $$;
-drop trigger if exists comunidade_saiu_pelo_chat on public.conversa_membros;
-create trigger comunidade_saiu_pelo_chat after update of situacao on public.conversa_membros
+create or replace trigger comunidade_saiu_pelo_chat after update of situacao on public.conversa_membros
   for each row execute function public.comunidade_saiu_pelo_chat();
 
 create or replace function public.texto_busca(t text) returns text language sql immutable as $$
@@ -186,7 +183,7 @@ language sql stable security definer set search_path = public as $$
    limit 3;
 $$;
 
-revoke all on function public.criar_comunidade(text, text, uuid, text), public.entrar_comunidade(uuid), public.sair_comunidade(uuid),
+revoke all on function public.criar_comunidade(text, text, smallint, text), public.entrar_comunidade(uuid), public.sair_comunidade(uuid),
   public.listar_comunidades(text, int), public.dados_comunidade(uuid), public.comunidade_sugerida() from public, anon;
-grant execute on function public.criar_comunidade(text, text, uuid, text), public.entrar_comunidade(uuid), public.sair_comunidade(uuid),
+grant execute on function public.criar_comunidade(text, text, smallint, text), public.entrar_comunidade(uuid), public.sair_comunidade(uuid),
   public.listar_comunidades(text, int), public.dados_comunidade(uuid), public.comunidade_sugerida() to authenticated;
