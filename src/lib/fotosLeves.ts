@@ -28,9 +28,49 @@ function ajustar() {
   });
 }
 
+/**
+ * Fotos muito longe da tela (mais de 2 telas e meia) soltam a imagem da memória e voltam ao se aproximar.
+ * Com muitas publicações, o iPhone guardava dezenas de fotos grandes e, ao voltar do segundo plano,
+ * redesenhava todas de uma vez: o app ficava parado alguns segundos. O espaço da foto fica reservado.
+ */
+const VAZIA = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+let longe: IntersectionObserver | null = null;
+function vigiarDistancia(img: HTMLImageElement) {
+  if (img.dataset.rvLonge !== undefined || typeof IntersectionObserver === "undefined") return;
+  img.dataset.rvLonge = "";
+  longe ??= new IntersectionObserver(
+    (entradas) => {
+      for (const e of entradas) {
+        const el = e.target as HTMLImageElement;
+        const guardada = el.dataset.rvGuardada;
+        if (e.isIntersecting) {
+          if (!guardada) continue;
+          delete el.dataset.rvGuardada;
+          el.dataset.rvAtual = guardada;
+          el.setAttribute("src", guardada);
+          el.addEventListener("load", () => (el.style.minHeight = ""), { once: true });
+        } else if (!guardada && el.complete && el.naturalWidth > 1) {
+          const atual = el.getAttribute("src") ?? "";
+          if (!atual.startsWith(MIDIA_URL)) continue;
+          const altura = el.getBoundingClientRect().height;
+          if (!altura) continue;
+          el.style.minHeight = `${altura}px`;
+          el.dataset.rvGuardada = atual;
+          el.setAttribute("src", VAZIA);
+        }
+      }
+    },
+    // Na horizontal a margem é maior para não soltar as fotos vizinhas de um carrossel.
+    { rootMargin: "250% 400%" },
+  );
+  longe.observe(img);
+}
+
 function considerar(img: HTMLImageElement) {
   const src = img.getAttribute("src") ?? "";
   if (!src.startsWith(MIDIA_URL) || !VERSAO.test(src)) return;
+  if (!img.getAttribute("decoding")) img.setAttribute("decoding", "async");
+  vigiarDistancia(img);
   if (img.dataset.rvAtual === src) return; // fomos nós que trocamos
   img.dataset.rvOrig = src;
   delete img.dataset.rvAtual;
