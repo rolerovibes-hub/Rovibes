@@ -1,3 +1,5 @@
+import clsx from "clsx";
+import { textoPresenca, usePresenca } from "@/lib/presenca";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Ban, LogOut, MoreHorizontal, Settings2, Trash2, UserPlus, UserRound } from "lucide-react";
@@ -19,6 +21,8 @@ export function ConversaPagina() {
   const navegar = useNavigate();
   const [dados, setDados] = useState<DadosConversa | null | undefined>(undefined);
   const [membros, setMembros] = useState<MembroConversa[]>([]);
+  // "online agora" / "visto há …" no topo da conversa individual.
+  const presencas = usePresenca(membros.filter((m) => m.id !== eu).length === 1 ? membros.filter((m) => m.id !== eu).map((m) => m.id) : []);
   const [menu, setMenu] = useState(false);
   const [detalhes, setDetalhes] = useState(false);
   const [erro, setErro] = useState("");
@@ -56,6 +60,7 @@ export function ConversaPagina() {
     );
 
   const outro = dados.tipo === "direta" ? membros.find((m) => m.id !== eu) : undefined;
+  const presencaOutro = outro ? textoPresenca(presencas.get(outro.id)) : null;
   const linkTitulo = dados.tipo === "direta" && dados.link ? `/p/${dados.link}` : dados.tipo === "estabelecimento" && dados.link ? `/lugar/${dados.link}` : null;
 
   const sair = async () => {
@@ -83,13 +88,13 @@ export function ConversaPagina() {
       <IconeConversa tipo={dados.tipo} titulo={dados.titulo} foto={dados.foto} />
       <span className="min-w-0">
         <span className="block truncate font-semibold">{dados.titulo}</span>
-        <span className="block truncate text-[12px] text-suave">
+        <span className={clsx("block truncate text-[12px]", presencaOutro === "online agora" ? "font-semibold text-ok" : "text-suave")}>
           {dados.tipo === "role"
             ? `${membros.filter((m) => m.situacao === "ativo").length} pessoas`
             : dados.tipo === "estabelecimento"
               ? "Fale com o estabelecimento"
               : outro
-                ? `@${outro.usuario}`
+                ? presencaOutro ?? `@${outro.usuario}`
                 : ""}
         </span>
       </span>

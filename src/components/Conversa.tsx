@@ -106,6 +106,19 @@ export function CorpoConversa({
   const qtd = useRef(0);
   const iniciais = useRef<Set<string> | null>(null);
 
+  // Até onde a outra pessoa recebeu/leu (conversa direta); atualiza quando chegam mensagens ou os participantes mudam.
+  const [recibo, setRecibo] = useState<{ recebida_em: string | null; lida_em: string | null } | null>(null);
+  useEffect(() => {
+    if (dados.tipo !== "direta") return;
+    const ler = () =>
+      supabase.rpc("recibos_conversa", { p_conversa: dados.id }).then(({ data, error }) => {
+        if (!error) setRecibo(((data ?? []) as { recebida_em: string | null; lida_em: string | null }[])[0] ?? null);
+      });
+    void ler();
+    const t = window.setInterval(() => document.visibilityState === "visible" && void ler(), 15000);
+    return () => window.clearInterval(t);
+  }, [dados.id, dados.tipo, membros, mensagens?.length]);
+
   const porId = useMemo(() => new Map(membros.map((m) => [m.id, m])), [membros]);
   const lugarPorId = useMemo(() => new Map(lugares.map((l) => [l.id, l])), [lugares]);
   const planoPorId = useMemo(() => new Map(planos.map((p) => [p.id, p])), [planos]);
@@ -237,10 +250,15 @@ export function CorpoConversa({
     }
   };
 
-  // "Visto" (conversa direta): a outra pessoa leu depois da sua última mensagem.
+  // Recebida e lida (conversa direta): ✓ enviada · ✓✓ cinza recebida · ✓✓ verde-água lida.
   const outro = dados.tipo === "direta" ? membros.find((m) => m.id !== eu) : null;
   const ultimaMinha = [...(mensagens ?? [])].reverse().find((m) => minha(m) && m.tipo !== "sistema");
-  const visto = !!(outro && ultimaMinha && outro.lida_em >= ultimaMinha.criado_em);
+  const estadoDe = (m: Mensagem): "lida" | "recebida" | "enviada" => {
+    const lida = recibo?.lida_em ?? outro?.lida_em;
+    if (lida && lida >= m.criado_em) return "lida";
+    if (recibo?.recebida_em && recibo.recebida_em >= m.criado_em) return "recebida";
+    return "enviada";
+  };
   const podeEscrever = !dados.bloqueado && dados.situacao !== "recusado" && dados.situacao !== "saiu";
 
   const nomeAutor = (m: Mensagem) => {
@@ -395,13 +413,13 @@ export function CorpoConversa({
                           {ultimoDoBloco && (
                             <span className="mt-0.5 flex items-center gap-1 px-2 text-[11px] text-suave">
                               {hora(m.criado_em)}
-                              {ultimaMinha?.id === m.id && dados.tipo === "direta" && (
-                                <>
-                                  {" · "}
-                                  {visto ? <CheckCheck className="h-3.5 w-3.5 text-destaque" aria-hidden /> : <Check className="h-3.5 w-3.5" aria-hidden />}
-                                  {visto ? "Vista" : "Enviada"}
-                                </>
-                              )}
+                              {eMinha && dados.tipo === "direta" &&
+                                (estadoDe(m) === "enviada" ? (
+                                  <Check className="h-3.5 w-3.5" aria-label="enviada" />
+                                ) : (
+                                  <CheckCheck className={clsx("h-3.5 w-3.5", estadoDe(m) === "lida" && "text-[#14b8a6]")} aria-label={estadoDe(m)} />
+                                ))}
+                              {ultimaMinha?.id === m.id && dados.tipo === "direta" && (estadoDe(m) === "lida" ? "Lida" : estadoDe(m) === "recebida" ? "Recebida" : "Enviada")}
                             </span>
                           )}
                         </div>

@@ -11,6 +11,8 @@ export interface Perfil {
   usuario?: string;
   bio?: string | null;
   privado?: boolean;
+  /** "Mostrar quando estou online" (atualização 086). */
+  mostrar_online?: boolean;
   suspenso?: boolean;
   /** null = ainda não passou pela Primeira vibe (undefined = banco sem a atualização 031). */
   vibe_inicial_em?: string | null;

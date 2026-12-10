@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { IconePapo } from "@/components/IconesRoVibes";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
-import { ArrowLeft, ChevronRight, PartyPopper, PenSquare, Search, UserPlus, Users, X } from "lucide-react";
+import { ArrowLeft, Check, CheckCheck, ChevronRight, PartyPopper, PenSquare, Search, UserPlus, Users, X } from "lucide-react";
 import { Carregando } from "@/components/Carregando";
 import { mensagemDeErro, supabase } from "@/lib/supabase";
 import { abrirConversa, ConversaResumo, faltaBanco, horaMensagem, quandoPlano, useAoVivoChat } from "@/lib/chat";
@@ -23,6 +23,17 @@ export function Chats() {
   const [erro, setErro] = useState("");
 
   const [extras, setExtras] = useState<Map<string, ExtraConversa>>(new Map());
+  const [diretas, setDiretas] = useState<Map<string, EstadoDireta>>(new Map());
+  const [online, setOnline] = useState<AmigoOnline[]>([]);
+  // Quem está online muda sem mensagem nova: confere a cada minuto.
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      supabase.rpc("estado_diretas").then(({ data, error }) => !error && setDiretas(new Map(((data ?? []) as EstadoDireta[]).map((x) => [x.conversa_id, x]))));
+      supabase.rpc("amigos_online").then(({ data, error }) => !error && setOnline((data ?? []) as AmigoOnline[]));
+    }, 60000);
+    return () => window.clearInterval(t);
+  }, []);
   const carregar = useCallback(() => {
     supabase.rpc("minhas_conversas").then(({ data, error }) => {
       if (error) setErro(faltaBanco(error.message) ? "Falta aplicar a atualização 014 do banco." : mensagemDeErro(error));
@@ -30,6 +41,13 @@ export function Chats() {
     });
     supabase.rpc("extras_conversas").then(({ data, error }) => {
       if (!error) setExtras(new Map(((data ?? []) as ExtraConversa[]).map((x) => [x.conversa_id, x])));
+    });
+    void supabase.rpc("estou_online").then(() => undefined, () => undefined);
+    supabase.rpc("estado_diretas").then(({ data, error }) => {
+      if (!error) setDiretas(new Map(((data ?? []) as EstadoDireta[]).map((x) => [x.conversa_id, x])));
+    });
+    supabase.rpc("amigos_online").then(({ data, error }) => {
+      if (!error) setOnline((data ?? []) as AmigoOnline[]);
     });
   }, []);
   useEffect(() => {
@@ -141,6 +159,7 @@ export function Chats() {
       )}
 
       {erro && <p className="px-4 pt-3 text-sm text-perigo">{erro}</p>}
+      {online.length > 0 && !busca && filtro === "todas" && !verPedidos && <FilaOnline pessoas={online} />}
       {lista === null ? (
         <Carregando compacto />
       ) : visiveis.length === 0 ? (
@@ -166,10 +185,14 @@ export function Chats() {
           {visiveis.map((c) => {
             const naoLida = c.nao_lidas > 0;
             const extra = extras.get(c.id);
+            const direta = c.tipo === "direta" ? diretas.get(c.id) : undefined;
             return (
               <li key={c.id}>
                 <Link to={`/chat/${c.id}`} className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-elevado">
-                  <IconeLista c={c} extra={extra} />
+                  <span className="relative shrink-0">
+                    <IconeLista c={c} extra={extra} />
+                    {direta?.online && <span className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-[2.5px] border-fundo bg-[#22c55e]" aria-label="online agora" />}
+                  </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2">
                       <span className={clsx("min-w-0 flex-1 truncate text-[15px]", naoLida ? "font-bold" : "font-medium")}>{c.titulo}</span>
@@ -184,6 +207,7 @@ export function Chats() {
                         <span className={clsx("min-w-0 flex-1 truncate text-[14px]", naoLida ? "font-medium text-texto" : "text-suave")}>
                           {c.ultima_minha ? "Você: " : ""}
                           {c.ultima_texto ?? ""}
+                          {c.ultima_minha && direta && <Tiques enviada={c.ultima_em} estado={direta} />}
                         </span>
                       )}
                       {naoLida && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-magenta" aria-label={`${c.nao_lidas} não lidas`} />}
@@ -355,4 +379,43 @@ function IconeLista({ c, extra }: { c: ConversaResumo; extra?: ExtraConversa }) 
     return <Quadro foto={c.foto} nome={nome} classe="h-11 w-11 rounded-[13px] text-base" />;
   }
   return <Quadro foto={c.foto} nome={nome} classe="h-11 w-11 rounded-[13px] text-sm" />;
+}
+
+type EstadoDireta = { conversa_id: string; online: boolean; visto_em: string | null; recebida_em: string | null; lida_em: string | null };
+type AmigoOnline = { id: string; nome: string; usuario: string | null; foto_url: string | null; conversa_id: string | null };
+
+/** ✓ enviada · ✓✓ cinza recebida · ✓✓ verde-água lida (conversa individual). */
+export function Tiques({ enviada, estado }: { enviada: string; estado: { recebida_em: string | null; lida_em: string | null } }) {
+  if (estado.lida_em && estado.lida_em >= enviada) return <CheckCheck className="ml-1 inline h-3.5 w-3.5 align-[-2px] text-[#14b8a6]" aria-label="lida" />;
+  if (estado.recebida_em && estado.recebida_em >= enviada) return <CheckCheck className="ml-1 inline h-3.5 w-3.5 align-[-2px] text-suave" aria-label="recebida" />;
+  return <Check className="ml-1 inline h-3.5 w-3.5 align-[-2px] text-suave" aria-label="enviada" />;
+}
+
+/** Fila "Online agora": quem você segue e está com o App aberto. Tocar abre a conversa. */
+function FilaOnline({ pessoas }: { pessoas: AmigoOnline[] }) {
+  const navegar = useNavigate();
+  const abrir = async (p: AmigoOnline) => {
+    const id = p.conversa_id ?? (await abrirConversa(p.id).catch(() => null));
+    if (id) navegar(`/chat/${id}`);
+  };
+  return (
+    <section className="border-b border-borda/60 pb-3 pt-3">
+      <h2 className="px-4 pb-2 text-[14px] font-bold">Online agora</h2>
+      <div className="flex gap-4 overflow-x-auto px-4 [scrollbar-width:none]">
+        {pessoas.map((p) => (
+          <button key={p.id} onClick={() => void abrir(p)} className="flex w-14 shrink-0 flex-col items-center gap-1">
+            <span className="relative">
+              {p.foto_url ? (
+                <img src={p.foto_url} alt="" className="h-14 w-14 rounded-[16px] object-cover" />
+              ) : (
+                <span className="flex h-14 w-14 items-center justify-center rounded-[16px] bg-destaque-suave text-lg font-bold text-destaque">{p.nome.slice(0, 1)}</span>
+              )}
+              <span className="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full border-[2.5px] border-fundo bg-[#22c55e]" />
+            </span>
+            <span className="w-full truncate text-center text-[12px]">{p.nome.split(" ")[0]}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
 }

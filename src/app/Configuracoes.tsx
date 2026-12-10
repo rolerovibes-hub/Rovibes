@@ -106,6 +106,7 @@ export function Configuracoes({ fechar }: { fechar: () => void }) {
   const [somBrinde, setSomBrinde] = useState(somBrindeLigado);
   // Privacidade
   const [privado, setPrivado] = useState(!!perfil?.privado);
+  const [mostrarOnline, setMostrarOnline] = useState(perfil?.mostrar_online !== false);
   const [salvando, setSalvando] = useState(false);
   const [bloqueados, setBloqueados] = useState<Bloqueado[] | null>(null);
   const [verBloqueados, setVerBloqueados] = useState(false);
@@ -212,6 +213,17 @@ export function Configuracoes({ fechar }: { fechar: () => void }) {
     setSalvando(false);
     if (error) {
       setPrivado(!v);
+      return setErro(mensagemDeErro(error));
+    }
+    await recarregar();
+  };
+
+  // Quem desliga não aparece como online e também deixa de ver os outros.
+  const mudarOnline = async (v: boolean) => {
+    setMostrarOnline(v);
+    const { error } = await supabase.rpc("definir_mostrar_online", { p_mostrar: v });
+    if (error) {
+      setMostrarOnline(!v);
       return setErro(mensagemDeErro(error));
     }
     await recarregar();
@@ -343,6 +355,10 @@ export function Configuracoes({ fechar }: { fechar: () => void }) {
             <Opcao nome="Perfil privado">
               <Chave ligada={privado} desligada={salvando} mudar={(v) => void mudarPrivado(v)} rotulo="Perfil privado" />
             </Opcao>
+            <Opcao nome="Mostrar quando estou online">
+              <Chave ligada={mostrarOnline} mudar={(v) => void mudarOnline(v)} rotulo="Mostrar quando estou online" />
+            </Opcao>
+            <p className="pb-2 text-[12px] text-suave">Desligado, ninguém vê que você está online e você também não vê os outros.</p>
             <button className="flex w-full items-center justify-between border-t border-borda/60 py-2.5 text-left text-sm" onClick={() => setVerBloqueados(!verBloqueados)} aria-expanded={verBloqueados}>
               Contas bloqueadas
               <span className="inline-flex items-center gap-1 text-[12px] text-suave">

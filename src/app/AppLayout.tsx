@@ -7,6 +7,7 @@ import { codigoDaMesa } from "@/lib/salao";
 import { Marca } from "@/components/Marca";
 import { Carregando } from "@/components/Carregando";
 import { useSessao } from "@/lib/sessao";
+import { iniciarPresenca } from "@/lib/presenca";
 import { ler } from "@/lib/armazenamento";
 import { AcessoRapidoProvider, useAcessoRapido } from "./estadoAcesso";
 import { MenuFlutuante } from "./AcessoRapido";
@@ -34,6 +35,10 @@ export function AppLayout() {
   useEffect(() => {
     document.title = "RoVibes";
   }, []);
+  // Presença (online) e recebimento das mensagens, enquanto o App está aberto e com conta.
+  useEffect(() => {
+    if (sessao) iniciarPresenca();
+  }, [sessao]);
 
   // O App é só para quem tem conta: sem login, vai para a tela de entrar e volta depois.
   if (carregando) return <Carregando />;
