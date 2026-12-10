@@ -189,7 +189,7 @@ export function Chats() {
             return (
               <li key={c.id}>
                 <Link to={`/chat/${c.id}`} className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-elevado">
-                  <span className="relative shrink-0">
+                  <span className="relative flex shrink-0">
                     <IconeLista c={c} extra={extra} />
                     {direta?.online && <span className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-[2.5px] border-fundo bg-[#22c55e]" aria-label="online agora" />}
                   </span>
