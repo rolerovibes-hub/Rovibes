@@ -2,7 +2,8 @@ import { PreparoTela, useAvisarPronto } from "@/components/Esqueleto";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
-import { Bookmark, ChevronDown, ChevronRight, Grid3x3, Lock, MapPinned, Pencil, UserPlus } from "lucide-react";
+import { AtSign, Bookmark, ChevronDown, ChevronRight, Grid3x3, Lock, MapPinned, Pencil, UserPlus } from "lucide-react";
+import { GradeMarcacoes } from "@/components/GradeMarcacoes";
 import clsx from "clsx";
 import { GradePublicacoes } from "@/components/GradePublicacoes";
 import { Configuracoes } from "./Configuracoes";
@@ -260,7 +261,7 @@ function Cabecalho() {
   );
 }
 
-type Aba = "publicacoes" | "salvos" | "checkins";
+type Aba = "publicacoes" | "marcacoes" | "salvos" | "checkins";
 
 export function Perfil() {
   const { sessao, perfil } = useSessao();
@@ -281,10 +282,11 @@ export function Perfil() {
         <Cabecalho />
       </div>
 
-      <div className="relative mt-5 grid grid-cols-3 border-b border-borda/60" role="tablist" aria-label="Conteúdo do perfil">
+      <div className="relative mt-5 grid grid-cols-4 border-b border-borda/60" role="tablist" aria-label="Conteúdo do perfil">
         {(
           [
             ["publicacoes", Grid3x3, "Publicações"],
+            ["marcacoes", AtSign, "Marcações"],
             ["salvos", Bookmark, "Salvos"],
             ["checkins", MapPinned, "Check-ins"],
           ] as const
@@ -294,7 +296,7 @@ export function Perfil() {
             role="tab"
             aria-selected={aba === id}
             onClick={() => setAba(id)}
-            className={clsx("relative flex items-center justify-center gap-1.5 py-3 text-[14.5px]", aba === id ? "font-bold text-destaque" : "text-suave")}
+            className={clsx("relative flex flex-col items-center justify-center gap-0.5 py-2.5 text-[12.5px]", aba === id ? "font-bold text-destaque" : "text-suave")}
           >
             <Icone className="h-[18px] w-[18px]" />
             {nome}
@@ -305,6 +307,8 @@ export function Perfil() {
 
       {aba === "publicacoes" ? (
         <GradePublicacoes pessoa={sessao.user.id} autor={{ nome: perfil.nome, usuario: perfil.usuario ?? null, foto_url: perfil.foto_url ?? null }} />
+      ) : aba === "marcacoes" ? (
+        <GradeMarcacoes pessoa={sessao.user.id} />
       ) : (
         <div className="px-4 pt-4">
           <MinhasListas usuario={sessao.user.id} so={aba} />

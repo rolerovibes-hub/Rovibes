@@ -1,3 +1,4 @@
+import { CampoComMencoes } from "@/components/Mencoes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
@@ -404,12 +405,12 @@ export function NovoStory({
                 </div>
               )}
 
-              <textarea
+              <CampoComMencoes
                 rows={destino === "feed" ? 3 : 1}
-                value={legenda}
-                onChange={(e) => setLegenda(e.target.value.slice(0, destino === "feed" ? 2200 : 200))}
+                valor={legenda}
+                mudar={(v) => setLegenda(v.slice(0, destino === "feed" ? 2200 : 200))}
                 placeholder="Legenda"
-                aria-label="Legenda"
+                ativo={destino === "feed"}
                 className="w-full resize-none rounded-lg border border-borda bg-fundo px-3 py-2.5 text-sm focus:border-marca focus:outline-none"
               />
 

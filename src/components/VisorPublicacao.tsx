@@ -1,3 +1,4 @@
+import { TextoComMencoes } from "./Mencoes";
 import { PointerEvent as EventoPonteiro, ReactNode, useEffect, useRef, useState } from "react";
 import { IconePapo } from "@/components/IconesRoVibes";
 import { createPortal } from "react-dom";
@@ -235,7 +236,7 @@ export function VisorPublicacao({
             {dados.musica.artista ? ` · ${dados.musica.artista}` : ""}
           </p>
         )}
-        {dados.texto && <p data-rolagem className="mb-2 max-h-[28vh] overflow-y-auto whitespace-pre-line text-[15px] leading-relaxed">{dados.texto}</p>}
+        {dados.texto && <p data-rolagem className="mb-2 max-h-[28vh] overflow-y-auto whitespace-pre-line text-[15px] leading-relaxed"><TextoComMencoes texto={dados.texto} claro /></p>}
         {!!dados.tags?.length && <p className="mb-2 text-[13px] font-medium text-white/90">{dados.tags.map((t) => `#${t}`).join(" ")}</p>}
         <div className="flex items-center gap-2">
           <BotaoBrindar

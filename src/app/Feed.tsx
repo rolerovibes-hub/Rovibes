@@ -12,6 +12,7 @@ import { JanelaDenuncia } from "@/components/Denunciar";
 import { contarComentarios, FolhaComentarios } from "@/components/Comentarios";
 import { Carregando } from "@/components/Carregando";
 import { PreparoTela } from "@/components/Esqueleto";
+import { TextoComMencoes } from "@/components/Mencoes";
 import { Avatar } from "@/components/Avatar";
 import { useSessao } from "@/lib/sessao";
 import { supabase } from "@/lib/supabase";
@@ -609,7 +610,7 @@ export function Feed() {
                   {/* Texto antes da foto, com as hashtags */}
                   {(p.texto || !!p.tags?.length) && (
                     <p className="whitespace-pre-line px-3.5 pb-2.5 text-[15px] leading-snug">
-                      {p.texto}
+                      {p.texto && <TextoComMencoes texto={p.texto} />}
                       {!!p.tags?.length && <span className="font-semibold text-destaque">{`${p.texto ? " " : ""}${p.tags.map((t) => `#${t}`).join(" ")}`}</span>}
                     </p>
                   )}

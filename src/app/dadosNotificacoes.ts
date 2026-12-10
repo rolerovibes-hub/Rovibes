@@ -143,6 +143,7 @@ export function useNotificacoes(usuario: string | undefined, pedido: { comanda: 
       brinde_comentario: "brinde",
       comentario: "publicacao",
       resposta: "publicacao",
+      mencao: "publicacao",
       seguidor: "seguidor",
       pedido_seguir: "seguidor",
       convite_role: "role",
