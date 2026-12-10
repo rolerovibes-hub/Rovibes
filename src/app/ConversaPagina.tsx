@@ -22,6 +22,16 @@ export function ConversaPagina() {
   const [dados, setDados] = useState<DadosConversa | null | undefined>(undefined);
   const [membros, setMembros] = useState<MembroConversa[]>([]);
   // "online agora" / "visto há …" no topo da conversa individual.
+  // Grupo de rolê temporário: prazo, se já tem confirmação e quem vai permanecer.
+  const [infoRole, setInfoRole] = useState<InfoRole | null>(null);
+  const carregarInfoRole = () =>
+    supabase.rpc("info_role", { p_conversa: id }).then(({ data, error }) => !error && setInfoRole(((data ?? []) as InfoRole[])[0] ?? null));
+  useEffect(() => {
+    void carregarInfoRole();
+    const t = window.setInterval(() => void carregarInfoRole(), 60000);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
   const presencas = usePresenca(membros.filter((m) => m.id !== eu).length === 1 ? membros.filter((m) => m.id !== eu).map((m) => m.id) : []);
   const [menu, setMenu] = useState(false);
   const [detalhes, setDetalhes] = useState(false);
@@ -88,9 +98,9 @@ export function ConversaPagina() {
       <IconeConversa tipo={dados.tipo} titulo={dados.titulo} foto={dados.foto} />
       <span className="min-w-0">
         <span className="block truncate font-semibold">{dados.titulo}</span>
-        <span className={clsx("block truncate text-[12px]", presencaOutro === "online agora" ? "font-semibold text-ok" : "text-suave")}>
+        <span className={clsx("block truncate text-[12px]", presencaOutro === "online agora" ? "font-semibold text-ok" : dados.tipo === "role" && textoPrazo(infoRole) ? "font-semibold text-[#b45309] dark:text-[#f59e0b]" : "text-suave")}>
           {dados.tipo === "role"
-            ? `${membros.filter((m) => m.situacao === "ativo").length} pessoas`
+            ? textoPrazo(infoRole) ?? `${membros.filter((m) => m.situacao === "ativo").length} pessoas`
             : dados.tipo === "estabelecimento"
               ? "Fale com o estabelecimento"
               : outro
@@ -180,7 +190,19 @@ export function ConversaPagina() {
         />
       )}
 
-      {detalhes && <DetalhesRole dados={dados} membros={membros} eu={eu} fechar={() => setDetalhes(false)} aoMudar={() => void carregar()} />}
+      {detalhes && (
+        <DetalhesRole
+          dados={dados}
+          membros={membros}
+          eu={eu}
+          info={infoRole}
+          fechar={() => setDetalhes(false)}
+          aoMudar={() => {
+            void carregar();
+            void carregarInfoRole();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -189,12 +211,14 @@ function DetalhesRole({
   dados,
   membros,
   eu,
+  info,
   fechar,
   aoMudar,
 }: {
   dados: DadosConversa;
   membros: MembroConversa[];
   eu: string;
+  info: InfoRole | null;
   fechar: () => void;
   aoMudar: () => void;
 }) {
@@ -246,6 +270,36 @@ function DetalhesRole({
               <UserPlus className="h-4 w-4" />
               Convidar pessoas
             </button>
+            {info && !info.permanente && info.prazo && (
+              <>
+                <p className="mt-4 rounded-xl bg-[#fef3c7] px-3 py-2.5 text-[13px] text-[#92400e] dark:bg-[#f59e0b]/15 dark:text-[#fbbf24]">
+                  ⏳ Grupos de rolê são temporários: somem em 24 h se ninguém confirmar, ou 24 h depois do horário combinado.
+                  {textoPrazo(info) ? ` ${textoPrazo(info)!.replace("⏳ ", "")}.` : ""}
+                </p>
+                <div className="mt-3 flex items-center gap-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold">Permanecer no grupo</span>
+                    <span className="block text-[12px] text-suave">Quando o prazo acabar, o grupo continua para quem ativou e some para os demais.</span>
+                  </span>
+                  <button
+                    role="switch"
+                    aria-checked={info.permaneco}
+                    aria-label="Permanecer no grupo"
+                    onClick={async () => {
+                      const { error } = await supabase.rpc("definir_permanecer", { p_conversa: dados.id, p_permanecer: !info.permaneco });
+                      if (error) setErro(mensagemDeErro(error));
+                      aoMudar();
+                    }}
+                    className={clsx("relative h-7 w-12 shrink-0 rounded-full transition-colors", info.permaneco ? "bg-marca" : "bg-borda")}
+                  >
+                    <span className={clsx("absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all", info.permaneco ? "left-[22px]" : "left-0.5")} />
+                  </button>
+                </div>
+                <p className="mt-1.5 text-[12px] text-suave">
+                  {info.permanecem === 0 ? "Ninguém escolheu permanecer ainda" : `${info.permanecem} ${info.permanecem === 1 ? "pessoa vai" : "pessoas vão"} permanecer`}
+                </p>
+              </>
+            )}
             <h3 className="rotulo mb-1 mt-5">Participantes</h3>
             <ul className="divide-y divide-borda">
               {membros.map((m) => (
@@ -305,4 +359,14 @@ function EditarNome({ inicial, salvar, cancelar }: { inicial: string; salvar: (t
       </div>
     </form>
   );
+}
+
+type InfoRole = { prazo: string | null; confirmado: boolean; permaneco: boolean; permanecem: number; permanente: boolean };
+
+/** "⏳ Some em 18 h se ninguém confirmar" · "⏳ Some em 2 dias". Comunidades e grupos permanentes não têm prazo. */
+function textoPrazo(info: InfoRole | null): string | null {
+  if (!info || info.permanente || !info.prazo) return null;
+  const horas = Math.max(0, (new Date(info.prazo).getTime() - Date.now()) / 3600000);
+  const tempo = horas < 1 ? `${Math.max(1, Math.round(horas * 60))} min` : horas < 48 ? `${Math.round(horas)} h` : `${Math.round(horas / 24)} dias`;
+  return `⏳ Some em ${tempo}${info.confirmado ? "" : " se ninguém confirmar"}`;
 }

@@ -3,9 +3,10 @@ import { Link } from "react-router-dom";
 import clsx from "clsx";
 import { CalendarClock, ChevronRight, LocateFixed, MapPin, Navigation, Radio, X } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
+import { ConfirmarIda } from "@/components/ConfirmarIda";
 import { EscolherLugar } from "@/components/EscolherLugar";
 import { mensagemDeErro, supabase } from "@/lib/supabase";
-import { NOME_RESPOSTA, Plano, quandoPlano, RespostaPlano, rpcPlano } from "@/lib/chat";
+import { Plano, quandoPlano, RespostaPlano, rpcPlano } from "@/lib/chat";
 import { pedirLocalizacao, useVitrine } from "./dados";
 import { tempoAtras } from "./conteudo";
 import { Navegacao } from "@/components/MapaLeve";
@@ -155,7 +156,6 @@ export function FolhaPlano({
     setOcupado(false);
   };
 
-  const responder = (r: RespostaPlano) => agir(() => rpcPlano("responder_plano", { p_plano: plano.id, p_resposta: plano.minha === r ? null : r }));
 
   const salvarHorario = () => {
     const iso = new Date(valor).toISOString();
@@ -295,23 +295,7 @@ export function FolhaPlano({
           {/* 3. Sua resposta (interesse ≠ presença confirmada) */}
           {!cancelado && (
             <section>
-              <div className="grid grid-cols-3 gap-1 rounded-xl bg-elevado p-1" role="group" aria-label="Sua resposta">
-                {(["interesse", "vou", "nao_vou"] as RespostaPlano[]).map((r) => (
-                  <button
-                    key={r}
-                    disabled={ocupado}
-                    aria-pressed={plano.minha === r}
-                    onClick={() => void responder(r)}
-                    className={clsx(
-                      "h-10 rounded-lg text-[13px] font-semibold transition-colors",
-                      plano.minha === r ? (r === "vou" ? "bg-ok text-white" : r === "interesse" ? "bg-marca text-marca-texto" : "bg-superficie text-texto shadow-sm") : "text-suave hover:text-texto",
-                    )}
-                  >
-                    {plano.minha === r && r === "vou" ? "Vou ✓" : NOME_RESPOSTA[r]}
-                  </button>
-                ))}
-              </div>
-              <p className="mt-1.5 text-[12px] text-suave">"Tenho interesse" não confirma presença. Toque de novo para tirar sua resposta.</p>
+              <ConfirmarIda plano={plano} aoMudar={aoMudar} />
             </section>
           )}
 

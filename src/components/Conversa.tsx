@@ -8,6 +8,7 @@ import { Carregando } from "./Carregando";
 import { JanelaDenuncia } from "./Denunciar";
 import { EscolherLugar } from "./EscolherLugar";
 import { mensagemDeErro, supabase } from "@/lib/supabase";
+import { ConfirmarIda } from "./ConfirmarIda";
 import {
   apagarMensagem,
   DadosConversa,
@@ -824,7 +825,8 @@ export function CartaoPlano({ plano, autor, abrir }: { plano?: Plano; autor: str
   const confirmado = plano.situacao === "confirmado";
   const cancelado = plano.situacao === "cancelado";
   return (
-    <button onClick={abrir} className={clsx("mx-auto flex w-full max-w-[320px] overflow-hidden rounded-2xl bg-superficie text-left shadow-sm ring-1 ring-borda/60", cancelado && "opacity-60")}>
+    <div className={clsx("mx-auto w-full max-w-[320px] overflow-hidden rounded-2xl bg-superficie shadow-sm ring-1 ring-borda/60", cancelado && "opacity-60")}>
+    <button onClick={abrir} className="flex w-full text-left">
       {plano.local_foto ? (
         <img loading="lazy" src={plano.local_foto} alt="" className="w-24 shrink-0 object-cover" />
       ) : (
@@ -844,6 +846,13 @@ export function CartaoPlano({ plano, autor, abrir }: { plano?: Plano; autor: str
         </span>
       </span>
     </button>
+    {/* Confirmar ida escolhendo o dia (grupos de rolê temporários). */}
+    {!cancelado && (
+      <div className="pt-2.5">
+        <ConfirmarIda plano={plano} compacto />
+      </div>
+    )}
+    </div>
   );
 }
 
