@@ -1,3 +1,4 @@
+import { ListaMencoes, TextoComMencoes, useMencoes } from "./Mencoes";
 import { FormEvent, Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { IconePapo } from "@/components/IconesRoVibes";
 import { createPortal } from "react-dom";
@@ -80,7 +81,8 @@ export function FolhaComentarios({
   const [denunciando, setDenunciando] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
-  const campo = useRef<HTMLInputElement>(null);
+  const campo = useRef<HTMLInputElement | null>(null);
+  const mencoes = useMencoes(texto, setTexto);
   const fim = useRef<HTMLDivElement>(null);
   const primeira = useRef(true);
 
@@ -193,7 +195,9 @@ export function FolhaComentarios({
                 {c.autor.lugar ? c.autor.nome : c.autor.usuario ?? c.autor.nome}
                 {c.autor.lugar && <span className="ml-1 rounded bg-destaque-suave px-1 py-px text-[10px] font-semibold text-destaque">LUGAR</span>}
               </span>
-              <span className="whitespace-pre-line break-words">{c.texto}</span>
+              <span className="whitespace-pre-line break-words">
+                <TextoComMencoes texto={c.texto} />
+              </span>
             </p>
             <div className="mt-0.5 flex items-center gap-3 text-[12px] text-suave">
               <span>{tempo(c.criado_em)}</span>
@@ -306,14 +310,22 @@ export function FolhaComentarios({
               ) : (
                 <Avatar nome={perfil?.nome ?? "?"} foto={perfil?.foto_url} tamanho="sm" />
               )}
-              <input
-                ref={campo}
-                value={texto}
-                onChange={(e) => setTexto(e.target.value.slice(0, 500))}
-                placeholder={respondendo ? "Escreva sua resposta..." : "Adicione um comentário..."}
-                className="h-10 min-w-0 flex-1 rounded-full border border-borda bg-fundo px-4 text-sm focus:border-marca focus:outline-none"
-                enterKeyHint="send"
-              />
+              <span className="relative flex min-w-0 flex-1">
+                <input
+                  ref={(el) => {
+                    campo.current = el;
+                    mencoes.ref.current = el;
+                  }}
+                  value={texto}
+                  onChange={(e) => mencoes.aoDigitar(e.target.value.slice(0, 500))}
+                  {...mencoes.props}
+                  placeholder={respondendo ? "Escreva sua resposta..." : "Adicione um comentário..."}
+                  className="h-10 min-w-0 flex-1 rounded-full border border-borda bg-fundo px-4 text-sm focus:border-marca focus:outline-none"
+                  enterKeyHint="send"
+                />
+                {/* Menções: ao digitar @ abre a lista de pessoas (para cima, o campo fica no rodapé). */}
+                <ListaMencoes sugestoes={mencoes.sugestoes} escolher={mencoes.escolher} paraCima />
+              </span>
               <button type="submit" disabled={!texto.trim() || enviando} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-marca text-marca-texto disabled:opacity-40" aria-label="Enviar comentário">
                 <Send className="h-4 w-4" />
               </button>
