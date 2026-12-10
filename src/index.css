@@ -573,3 +573,8 @@ button:active .icone-convite-seta {
 .pin-ao-vivo .pin-logo {
   box-shadow: 0 0 0 2px #e24b4a;
 }
+
+/* Notificações: quadrinhos de quem interagiu flutuando em volta da publicação (como os amigos no pin do mapa). */
+.notif-flutuar {
+  animation: pin-flutuar 2.6s ease-in-out infinite alternate;
+}

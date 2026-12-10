@@ -11,6 +11,11 @@ export interface Notificacao {
   quando: string;
   link: string;
   agora?: boolean;
+  /** Tipo original do banco (brinde, comentario, seguidor...), quem fez e a publicação: usados para agrupar na tela. */
+  origem?: string;
+  ator?: { id: string; nome: string; usuario: string | null; foto_url: string | null } | null;
+  alvo?: { tipo: "pessoa" | "lugar"; id: string } | null;
+  capa?: string | null;
 }
 
 /** Novidades do App montadas a partir dos dados reais (pedidos, cupons, ingressos e lugares que a pessoa segue). */
@@ -106,18 +111,6 @@ export function useNotificacoes(usuario: string | undefined, pedido: { comanda: 
         link: x.estabelecimento ? `/lugar/${x.estabelecimento.id}` : "/",
       });
     }
-    // Comentários nas minhas publicações e respostas aos meus comentários (atualização 034).
-    const { data: inter } = await supabase.rpc("minhas_interacoes");
-    for (const x of (inter ?? []) as { id: string; tipo: "comentario" | "resposta"; quem: string; texto: string; criado_em: string; pub_tipo: string; pub_id: string }[]) {
-      itens.push({
-        id: `coment-${x.id}`,
-        tipo: "publicacao",
-        titulo: x.tipo === "resposta" ? `${x.quem.split(" ")[0]} respondeu seu comentário` : `${x.quem.split(" ")[0]} comentou sua publicação`,
-        texto: x.texto,
-        quando: x.criado_em,
-        link: `/publicacao/${x.pub_tipo}/${x.pub_id}?comentario=${x.id}`,
-      });
-    }
     // Convites para eventos de amigos (atualização 037).
     const { data: conviteEv } = await supabase
       .from("convites_evento_pessoa")
@@ -141,13 +134,34 @@ export function useNotificacoes(usuario: string | undefined, pedido: { comanda: 
         });
       }
     }
-    // Brindes, seguidores e rolês (atualização 040: notificações criadas pelo banco).
-    const { data: doBanco } = await supabase.rpc("minhas_notificacoes", { p_limite: 50 });
-    const TIPO: Record<string, Notificacao["tipo"]> = { brinde: "brinde", brinde_comentario: "brinde", seguidor: "seguidor", pedido_seguir: "seguidor", convite_role: "role" };
-    for (const x of (doBanco ?? []) as { id: string; tipo: string; titulo: string; texto: string | null; link: string; criado_em: string }[]) {
+    // Brindes, resenhas, seguidores e rolês (notificações criadas pelo banco), com quem fez e a capa da publicação
+    // (atualização 085) para a tela agrupar por publicação e tipo.
+    const { data: doBanco } = await supabase.rpc("notificacoes_detalhadas", { p_limite: 120 });
+    const TIPO: Record<string, Notificacao["tipo"]> = {
+      brinde: "brinde",
+      brinde_comentario: "brinde",
+      comentario: "publicacao",
+      resposta: "publicacao",
+      seguidor: "seguidor",
+      pedido_seguir: "seguidor",
+      convite_role: "role",
+    };
+    type Linha = { id: string; tipo: string; titulo: string; texto: string | null; link: string; criado_em: string; ator: Notificacao["ator"]; alvo_tipo: "pessoa" | "lugar" | null; alvo_id: string | null; capa: string | null };
+    for (const x of (doBanco ?? []) as Linha[]) {
       const tipo = TIPO[x.tipo];
       if (!tipo) continue;
-      itens.push({ id: `n-${x.id}`, tipo, titulo: x.titulo, texto: x.texto ?? "", quando: x.criado_em, link: x.link });
+      itens.push({
+        id: `n-${x.id}`,
+        tipo,
+        titulo: x.titulo,
+        texto: x.texto ?? "",
+        quando: x.criado_em,
+        link: x.link,
+        origem: x.tipo,
+        ator: x.ator,
+        alvo: x.alvo_tipo && x.alvo_id ? { tipo: x.alvo_tipo, id: x.alvo_id } : null,
+        capa: x.capa,
+      });
     }
     // Convites para ser promoter.
     const { data: conv } = await supabase
