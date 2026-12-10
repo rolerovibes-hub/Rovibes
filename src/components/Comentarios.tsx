@@ -196,7 +196,7 @@ export function FolhaComentarios({
                 {c.autor.lugar && <span className="ml-1 rounded bg-destaque-suave px-1 py-px text-[10px] font-semibold text-destaque">LUGAR</span>}
               </span>
               <span className="whitespace-pre-line break-words">
-                <TextoComMencoes texto={c.texto} />
+                <TextoComMencoes texto={c.texto ?? ""} />
               </span>
             </p>
             <div className="mt-0.5 flex items-center gap-3 text-[12px] text-suave">
