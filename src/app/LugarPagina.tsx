@@ -145,7 +145,7 @@ export function LugarPagina() {
     return () => window.clearTimeout(t);
   }, [aviso]);
 
-  if (!dados) return <Carregando />;
+  if (!dados) return <Carregando esqueleto="lugar" />;
   const { lugar, eventos, fotos, categorias, itens } = dados;
   if (!lugar) return <LugarNaoEncontrado />;
 

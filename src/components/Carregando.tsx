@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { Esqueleto, TipoEsqueleto } from "./Esqueleto";
 
 const CAMADAS = 16;
 
@@ -36,7 +37,7 @@ function Pin3D({ camadas = CAMADAS }: { camadas?: number }) {
  * - Padrão: tela temporária translúcida (vidro fosco) por cima do app, com o pin 3D grande.
  * - `compacto`: só o pin pequeno, para carregar uma parte da tela (lista, comentários...).
  */
-export function Carregando({ compacto = false, texto = "Carregando a vibe" }: { compacto?: boolean; texto?: string }) {
+export function Carregando({ compacto = false, texto = "Carregando a vibe", esqueleto }: { compacto?: boolean; texto?: string; esqueleto?: TipoEsqueleto }) {
   if (compacto) {
     return (
       <div className="rv-carregando-compacto" role="status" aria-label="Carregando">
@@ -47,9 +48,9 @@ export function Carregando({ compacto = false, texto = "Carregando a vibe" }: { 
   }
   return (
     <>
-      {/* Mantém a altura da página enquanto carrega (a tela de vidro fica por cima). */}
-      <div className="min-h-[60vh]" />
-      <div className={clsx("rv-carregando")} role="status" aria-label="Carregando">
+      {/* Esqueleto da tela que vai abrir (ou só a altura da página); o vidro com o pin fica por cima. */}
+      {esqueleto ? <Esqueleto tipo={esqueleto} /> : <div className="min-h-[60vh]" />}
+      <div className={clsx("rv-carregando", esqueleto && "rv-carregando-leve")} role="status" aria-label="Carregando">
         <Pin3D />
         <div className="rv-sombra" />
         <p className="rv-texto">

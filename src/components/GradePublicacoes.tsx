@@ -1,3 +1,4 @@
+import { useAvisarPronto } from "./Esqueleto";
 import { useCallback, useEffect, useState } from "react";
 import { IconePapo } from "@/components/IconesRoVibes";
 import { Camera, Flag, Layers, Lock, Play, Trash2 } from "lucide-react";
@@ -28,6 +29,7 @@ export function GradePublicacoes({ pessoa, autor, privado = false }: { pessoa: s
   const { sessao } = useSessao();
   const eu = sessao?.user.id;
   const [posts, setPosts] = useState<Post[] | null>(null);
+  useAvisarPronto("grade", posts !== null);
   const [aberto, setAberto] = useState<Post | null>(null);
   const [erro, setErro] = useState("");
   const [comentarios, setComentarios] = useState<Map<string, number>>(new Map());

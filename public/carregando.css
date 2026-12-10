@@ -81,3 +81,6 @@ html.dark .rv-sombra { background: radial-gradient(closest-side, rgba(0, 0, 0, 0
 /* Fundo antes do app carregar (o Tailwind assume depois, com as mesmas cores). */
 body { margin: 0; background: #f4f5f8; }
 html.dark body { background: #000; }
+/* Com esqueleto atrás: vidro bem leve para o formato da tela aparecer. */
+.rv-carregando.rv-carregando-leve { background: rgba(244, 245, 248, 0.3); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); }
+html.dark .rv-carregando.rv-carregando-leve { background: rgba(0, 0, 0, 0.3); }

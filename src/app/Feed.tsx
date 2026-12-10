@@ -11,6 +11,7 @@ import { registrarSinal } from "@/lib/sinais";
 import { JanelaDenuncia } from "@/components/Denunciar";
 import { contarComentarios, FolhaComentarios } from "@/components/Comentarios";
 import { Carregando } from "@/components/Carregando";
+import { PreparoTela } from "@/components/Esqueleto";
 import { Avatar } from "@/components/Avatar";
 import { useSessao } from "@/lib/sessao";
 import { supabase } from "@/lib/supabase";
@@ -58,6 +59,7 @@ export function Feed() {
   const { pos } = usePosicaoSilenciosa();
   const [grupos, setGrupos] = useState<GrupoStories[]>([]);
   const [gruposLugares, setGruposLugares] = useState<GrupoStories[]>([]);
+  const [storiesProntos, setStoriesProntos] = useState(false);
   const [pubs, setPubs] = useState<PublicacaoApp[] | null>(null);
   const [visor, setVisor] = useState<{ lista: "pessoas" | "lugares"; inicio: number } | null>(null);
   const [meuStory, setMeuStory] = useState(false);
@@ -213,7 +215,7 @@ export function Feed() {
         const outros = pessoas.filter((x) => !x.meu).sort((a, b) => Number(a.vistos) - Number(b.vistos));
         setGrupos([...meu, ...outros]);
         setGruposLugares(lugares);
-      }),
+      }).finally(() => setStoriesProntos(true)),
     [usuario],
   );
   const temMeu = grupos[0]?.meu === true;
@@ -408,6 +410,7 @@ export function Feed() {
   };
 
   return (
+    <PreparoTela tipo="feed" pronto={pubs !== null && !carregando && storiesProntos}>
     <div className="pb-4">
       {/* Stories em cartões altos: o seu primeiro, depois de quem você segue */}
       <section aria-label="Stories">
@@ -784,5 +787,6 @@ export function Feed() {
         />
       )}
     </div>
+    </PreparoTela>
   );
 }

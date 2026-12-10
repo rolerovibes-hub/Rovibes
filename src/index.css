@@ -578,3 +578,25 @@ button:active .icone-convite-seta {
 .notif-flutuar {
   animation: pin-flutuar 2.6s ease-in-out infinite alternate;
 }
+
+/* Esqueleto do carregamento: blocos com um brilho passando devagar (atrás do vidro leve com o pin). */
+.esq-bloco {
+  border-radius: 8px;
+  background: linear-gradient(100deg, rgb(var(--elevado)) 30%, rgb(var(--superficie)) 50%, rgb(var(--elevado)) 70%);
+  background-size: 300% 100%;
+  animation: esq-brilho 1.6s ease-in-out infinite;
+}
+@keyframes esq-brilho {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+.esq-mapa {
+  background-color: rgb(var(--elevado) / 0.6);
+  background-image: linear-gradient(rgb(var(--borda) / 0.5) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--borda) / 0.5) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+.rv-carregando.rv-carregando-leve {
+  background: rgb(var(--fundo) / 0.3);
+  -webkit-backdrop-filter: blur(1.5px);
+  backdrop-filter: blur(1.5px);
+}

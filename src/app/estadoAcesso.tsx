@@ -18,6 +18,8 @@ export interface MesaAberta {
 interface Contexto {
   mesa: MesaAberta | null;
   notificacoes: Notificacao[];
+  /** A lista de notificações já chegou do servidor (para a tela não aparecer vazia antes da hora). */
+  notificacoesCarregadas: boolean;
   naoLidas: number;
   marcarLidas: () => void;
   visto: string;
@@ -117,7 +119,7 @@ export function AcessoRapidoProvider({ children }: { children: ReactNode }) {
   const n = useNotificacoes(usuario, mesa ? { comanda: mesa.id, aviso: mesa.aviso, lugar: mesa.lugar } : null);
 
   return (
-    <Ctx.Provider value={{ mesa, notificacoes: n.notificacoes, naoLidas: n.naoLidas, marcarLidas: n.marcarLidas, visto: n.visto, lendo, setLendo, equipe, promoter, convitesPromoter, ondeEstou }}>
+    <Ctx.Provider value={{ mesa, notificacoes: n.notificacoes, notificacoesCarregadas: n.carregadas, naoLidas: n.naoLidas, marcarLidas: n.marcarLidas, visto: n.visto, lendo, setLendo, equipe, promoter, convitesPromoter, ondeEstou }}>
       {children}
     </Ctx.Provider>
   );

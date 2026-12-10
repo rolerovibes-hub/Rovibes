@@ -7,6 +7,7 @@ import { tempoAtras } from "./conteudo";
 import { useAcessoRapido } from "./estadoAcesso";
 import { Notificacao } from "./dadosNotificacoes";
 import { PedirNotificacoes } from "@/components/PedirNotificacoes";
+import { PreparoTela } from "@/components/Esqueleto";
 import { IconeTaca } from "@/components/Brindar";
 import { supabase } from "@/lib/supabase";
 import { seguirPessoa } from "@/lib/pessoas";
@@ -399,7 +400,7 @@ function FolhaPessoas({ g, fechar }: { g: Grupo; fechar: () => void }) {
 }
 
 export function Notificacoes() {
-  const { notificacoes, marcarLidas, visto } = useAcessoRapido();
+  const { notificacoes, notificacoesCarregadas, marcarLidas, visto } = useAcessoRapido();
   const navegar = useNavigate();
   const [vistoAntes] = useState(visto);
   const [filtro, setFiltro] = useState<Filtro>("tudo");
@@ -416,6 +417,7 @@ export function Notificacoes() {
   const filtradas = secoes.map((s) => ({ ...s, grupos: s.grupos.filter((g) => passa(g, filtro)) })).filter((s) => s.grupos.length);
 
   return (
+    <PreparoTela tipo="notificacoes" pronto={notificacoesCarregadas}>
     <div className="pb-6">
       <div className="flex items-center gap-2 px-2 pt-3">
         <button onClick={() => navegar(-1)} className="rounded-full p-2 hover:bg-elevado" aria-label="Voltar">
@@ -461,5 +463,6 @@ export function Notificacoes() {
       <PedirNotificacoes />
       {aberto && <FolhaPessoas g={aberto} fechar={() => setAberto(null)} />}
     </div>
+    </PreparoTela>
   );
 }

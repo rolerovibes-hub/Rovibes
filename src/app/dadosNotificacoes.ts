@@ -21,6 +21,7 @@ export interface Notificacao {
 /** Novidades do App montadas a partir dos dados reais (pedidos, cupons, ingressos e lugares que a pessoa segue). */
 export function useNotificacoes(usuario: string | undefined, pedido: { comanda: string; aviso: string | null; lugar: string } | null) {
   const [lista, setLista] = useState<Notificacao[]>([]);
+  const [carregadas, setCarregadas] = useState(false);
   const [visto, setVisto] = useState(() => ler<string>("notificacoes_visto", "1970-01-01T00:00:00Z"));
 
   const carregar = useCallback(async () => {
@@ -181,10 +182,11 @@ export function useNotificacoes(usuario: string | undefined, pedido: { comanda: 
     }
     itens.sort((a, b) => b.quando.localeCompare(a.quando));
     setLista(itens);
+    setCarregadas(true);
   }, [usuario]);
 
   useEffect(() => {
-    void carregar();
+    void carregar().catch(() => setCarregadas(true));
     const t = window.setInterval(seVisivel(() => void carregar()), 120000);
     return () => window.clearInterval(t);
   }, [carregar]);
@@ -198,5 +200,5 @@ export function useNotificacoes(usuario: string | undefined, pedido: { comanda: 
     setVisto(v);
     gravar("notificacoes_visto", v);
   };
-  return { notificacoes: todas, naoLidas, marcarLidas, visto, recarregar: carregar };
+  return { notificacoes: todas, naoLidas, marcarLidas, visto, recarregar: carregar, carregadas };
 }

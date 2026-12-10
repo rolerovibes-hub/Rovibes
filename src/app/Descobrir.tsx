@@ -1,3 +1,4 @@
+import { PreparoTela } from "@/components/Esqueleto";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BotaoRole } from "@/components/BotaoRole";
 import { Link, useNavigate } from "react-router-dom";
@@ -350,6 +351,7 @@ function LinhaResultado({ r, aoAbrir }: { r: Resultado; aoAbrir: () => void }) {
 
 /** Pesquisar: um único campo. Os resultados vêm misturados por tipo (lugares, eventos, pessoas) enquanto digita. */
 export function Descobrir() {
+  const { carregando: vitrineCarregando } = useVitrine();
   const [termo, setTermo] = useState("");
   const [resultados, setResultados] = useState<Resultado[] | null>(null);
   const [buscando, setBuscando] = useState(false);
@@ -407,6 +409,7 @@ export function Descobrir() {
   const porTipo = (tipo: Resultado["tipo"]) => (resultados ?? []).filter((r) => r.tipo === tipo && !melhores.includes(r));
 
   return (
+    <PreparoTela tipo="busca" pronto={!vitrineCarregando}>
     <div className="space-y-5 py-4">
       <div className="space-y-3 px-4">
         <h1 className="text-[22px] font-semibold leading-tight">Para onde hoje?</h1>
@@ -520,5 +523,6 @@ export function Descobrir() {
         </div>
       )}
     </div>
+    </PreparoTela>
   );
 }

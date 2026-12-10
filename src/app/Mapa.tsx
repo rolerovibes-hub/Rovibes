@@ -1,3 +1,4 @@
+import { PreparoTela } from "@/components/Esqueleto";
 import { registrarExposicao } from "@/lib/medicao";
 import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
@@ -49,7 +50,7 @@ function EnquadrarBusca({ pontos }: { pontos: [number, number][] }) {
 }
 
 export function Mapa() {
-  const { lugares, eventos } = useVitrine();
+  const { lugares, eventos, carregando: vitrineCarregando } = useVitrine();
   const { sessao } = useSessao();
   const [filtro, setFiltro] = useState("Tudo");
   const [selecionado, setSelecionado] = useState<string | null>(null);
@@ -109,6 +110,7 @@ export function Mapa() {
   };
 
   return (
+    <PreparoTela tipo="mapa" pronto={!vitrineCarregando} sobre>
     <div className="relative h-[calc(100dvh-56px-64px)] min-h-[420px]">
       <MapaBase centro={UBERLANDIA} zoom={13} className="h-full w-full" aoClicar={() => setSelecionado(null)}>
         <Recentralizar centro={eu} zoom={15} />
@@ -208,5 +210,6 @@ export function Mapa() {
       )}
       {navegando && lugar && <Navegacao destino={{ nome: lugar.nome, lat: lugar.latitude!, lng: lugar.longitude! }} fechar={() => setNavegando(false)} />}
     </div>
+    </PreparoTela>
   );
 }

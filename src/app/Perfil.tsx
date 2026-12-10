@@ -1,3 +1,4 @@
+import { PreparoTela, useAvisarPronto } from "@/components/Esqueleto";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
@@ -170,10 +171,12 @@ function Cabecalho() {
   const [stories, setStories] = useState<GrupoStories[]>([]);
   const [visor, setVisor] = useState(false);
   const [editando, setEditando] = useState(false);
+  const [carregou, setCarregou] = useState(false);
+  useAvisarPronto("cabecalho", carregou);
   const eu = sessao!.user.id;
 
   const carregar = useCallback(async () => {
-    if (!perfil?.usuario) return;
+    if (!perfil?.usuario) return setCarregou(true);
     const [d, pend, st] = await Promise.all([
       buscarPerfilPessoa(perfil.usuario).catch(() => null),
       supabase.from("seguidores_pessoas").select("seguidor_id", { count: "exact", head: true }).eq("seguido_id", eu).eq("situacao", "pendente"),
@@ -182,6 +185,7 @@ function Cabecalho() {
     setDados(d);
     setPedidos(pend.count ?? 0);
     setStories(st);
+    setCarregou(true);
   }, [perfil?.usuario, eu]);
   useEffect(() => {
     void carregar();
@@ -269,6 +273,7 @@ export function Perfil() {
   const config = ativa && !!busca.get("config");
 
   return (
+    <PreparoTela tipo="perfil" partes={["cabecalho", "grade"]}>
     <div className="relative pb-6">
       {/* Brilho violeta suave no alto da tela */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-14 h-[420px] bg-[radial-gradient(120%_70%_at_50%_0%,rgb(var(--marca)/0.16),transparent_70%)] dark:bg-[radial-gradient(120%_70%_at_50%_0%,rgb(var(--marca)/0.38),transparent_70%)]" />
@@ -315,5 +320,6 @@ export function Perfil() {
         />
       )}
     </div>
+    </PreparoTela>
   );
 }
